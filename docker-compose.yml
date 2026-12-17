@@ -1,0 +1,34 @@
+# Host ports can be changed without editing this file, e.g.  APP_PORT=18080 DB_PORT=15434 docker compose up
+# There is no container_name, so several Compose projects (-p name) can run side by side.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ledger
+    ports:
+      - "${DB_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d ledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    # Durability settings are left at Postgres defaults on purpose (fsync and synchronous_commit stay on).
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/ledger
+      SPRING_DATASOURCE_USERNAME: ledger
+      SPRING_DATASOURCE_PASSWORD: ledger
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  pgdata:
