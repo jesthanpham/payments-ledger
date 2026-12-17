@@ -187,6 +187,42 @@ class LedgerApiTest extends IntegrationTest {
     }
 
     @Test
+    void reversalCannotTakeBackMoneyTheReceiverHasOnHold() {
+        UUID alice = api.fundedAccount(1_000);
+        UUID bob = api.newAccount("CAD");
+        UUID carol = api.newAccount("CAD");
+        Res first = api.transfer(alice, bob, 1_000);
+        api.hold(bob, carol, 600); // bob still has the money, but only 400 of it is available
+
+        Res reversal = api.post("/transfers/" + first.id() + "/reversal", Api.key(), "");
+        assertThat(reversal.status()).isEqualTo(422);
+        assertThat(reversal.code()).isEqualTo("INSUFFICIENT_FUNDS");
+        assertThat(api.balance(alice)).isZero();
+        assertThat(api.balance(bob)).isEqualTo(1_000);
+        assertThat(api.held(bob)).isEqualTo(600);
+        assertIntegrityOk();
+    }
+
+    @Test
+    void aCapturedHoldCanBeRefundedWithAReversal() {
+        UUID alice = api.fundedAccount(1_000);
+        UUID bob = api.newAccount("CAD");
+        Res hold = api.hold(alice, bob, 700);
+        Res capture = api.post("/holds/" + hold.id() + "/capture", Api.key(), "");
+
+        Res refund = api.post("/transfers/" + capture.id() + "/reversal", Api.key(), "");
+        assertThat(refund.status()).isEqualTo(201);
+        assertThat(refund.json().path("kind").asString()).isEqualTo("REVERSAL");
+        assertThat(refund.json().path("reversesTransferId").asString()).isEqualTo(capture.id().toString());
+        assertThat(api.balance(alice)).isEqualTo(1_000);
+        assertThat(api.held(alice)).isZero();
+        assertThat(api.balance(bob)).isZero();
+        // the hold stays CAPTURED: the refund is a new transfer, history is not rewritten
+        assertThat(api.post("/holds/" + hold.id() + "/release", Api.key(), "").code()).isEqualTo("HOLD_NOT_ACTIVE");
+        assertIntegrityOk();
+    }
+
+    @Test
     void notFoundErrors() {
         UUID missing = UUID.randomUUID();
         UUID alice = api.fundedAccount(100);
