@@ -45,7 +45,7 @@ public final class Reconciler {
     public record Result(int ledgerRows, int bankRows, int matched, List<Mismatch> mismatches) {
     }
 
-    /** A bank row this close to the end of the day may simply be booked by the bank on the next day. */
+    /** A transfer this close to the end of the day may simply be booked by the bank on the next day. */
     static final Duration END_OF_DAY_GRACE = Duration.ofMinutes(15);
 
     private static final Pattern UUID_TEXT =
@@ -66,7 +66,7 @@ public final class Reconciler {
     /**
      * @param ledger        our DEPOSIT and WITHDRAWAL transfers for the day (references are unique)
      * @param bank          every data line of the bank file, in file order
-     * @param otherDayTransfers  for bank references that are our transfers from a different day: key(reference) to that day
+     * @param otherDayTransfers  for bank references that are our deposits or withdrawals from a different day: key(reference) to that day
      */
     public static Result compare(LocalDate date, List<LedgerRow> ledger, List<BankRow> bank,
                                  Map<String, LocalDate> otherDayTransfers) {
@@ -119,7 +119,7 @@ public final class Reconciler {
             LocalDate otherDay = otherDayTransfers.get(left.getKey());
             String cause = otherDay != null
                     ? "This is our transfer, but from " + otherDay + " (UTC), not from this date. The bank booked it on a different day than we did."
-                    : "The bank lists a reference we have no transfer for. It may be a typo, another system's payment, or one we never recorded.";
+                    : "The bank lists a reference we have no deposit or withdrawal for. It may be a typo, another system's payment, or one we never recorded.";
             out.add(new Mismatch(Type.MISSING_IN_LEDGER, first.reference(), null, first.describe(), cause));
             for (BankRow extra : rows.subList(1, rows.size())) {
                 out.add(duplicate(first.reference(), null, extra));

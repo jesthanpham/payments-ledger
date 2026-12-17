@@ -23,7 +23,7 @@ public final class BankFileParser {
 
     public static List<BankRow> parse(byte[] file) {
         String text = decode(file);
-        if (text.startsWith("﻿")) { // a byte order mark, which Excel likes to add
+        if (text.startsWith("\uFEFF")) { // a byte order mark, which Excel likes to add
             text = text.substring(1);
         }
         String[] lines = text.split("\n", -1);

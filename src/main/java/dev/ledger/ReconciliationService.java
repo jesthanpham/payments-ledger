@@ -96,7 +96,7 @@ public class ReconciliationService {
                 .list();
     }
 
-    /** Bank references that are not in this day's ledger but are real transfers of ours from another UTC day. */
+    /** Bank references that are not in this day's ledger but are real deposits or withdrawals of ours from another UTC day. */
     private Map<String, LocalDate> otherDayTransfers(LocalDate date, List<LedgerRow> ledger, List<BankRow> bank) {
         Set<String> inLedger = new HashSet<>();
         for (LedgerRow row : ledger) {
@@ -113,7 +113,7 @@ public class ReconciliationService {
         if (candidates.isEmpty()) {
             return found;
         }
-        db.sql("SELECT id, (created_at AT TIME ZONE 'UTC')::date AS day FROM transfers WHERE id = ANY (?::uuid[])")
+        db.sql("SELECT id, (created_at AT TIME ZONE 'UTC')::date AS day FROM transfers WHERE kind IN ('DEPOSIT', 'WITHDRAWAL') AND id = ANY (?::uuid[])")
                 .param(candidates.toArray(new String[0]))
                 .query((rs, n) -> {
                     found.put(rs.getObject("id", UUID.class).toString(), rs.getObject("day", LocalDate.class));

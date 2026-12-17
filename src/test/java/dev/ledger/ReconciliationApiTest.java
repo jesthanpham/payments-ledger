@@ -113,6 +113,19 @@ class ReconciliationApiTest extends IntegrationTest {
     }
 
     @Test
+    void anInternalTransferInTheBankFileIsNotMistakenForAnotherDaysDeposit() {
+        UUID account = api.fundedAccount(10_000);
+        UUID internal = insertTransfer("TRANSFER", account, 100, "2019-01-18T10:00:00Z");
+
+        Res r = upload("2019-01-18", HEADER + internal + ",DEPOSIT,100,CAD\n");
+
+        assertCounts(r, 0, 1, 0);
+        JsonNode item = r.json().path("items").get(0);
+        assertThat(item.path("type").asString()).isEqualTo("MISSING_IN_LEDGER");
+        assertThat(item.path("likelyCause").asString()).contains("no deposit or withdrawal").doesNotContain("2019-01-18");
+    }
+
+    @Test
     void theDayIsAHalfOpenUtcRangeWhateverTheDatabaseSessionTimeZoneIs() {
         UUID account = api.fundedAccount(10_000);
         UUID startOfDay = insertTransfer("DEPOSIT", account, 100, "2019-01-16T00:00:00Z");
