@@ -15,3 +15,5 @@ jobs:
           java-version: 25
           cache: maven
       - run: ./mvnw -B verify
+      - name: Crash test checks (unit tests only, no kills)
+        run: python3 -m unittest discover -s crashtest
