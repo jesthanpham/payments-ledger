@@ -20,7 +20,7 @@ public final class Dtos {
     private static final String CURRENCIES = "CAD|USD";
 
     public record CreateAccountRequest(
-            @NotBlank @Size(max = 100) String name,
+            @NotBlank @Size(max = 100) @Pattern(regexp = "[^\\u0000]*", message = "must not contain a NUL character") String name,
             @NotNull @Pattern(regexp = CURRENCIES) String currency) {
     }
 

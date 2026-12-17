@@ -310,6 +310,10 @@ class LedgerApiTest extends IntegrationTest {
         assertThat(api.post("/accounts", null, "{\"name\":\"x\",\"currency\":\"EUR\"}").code()).isEqualTo("VALIDATION_FAILED");
         assertThat(api.post("/accounts", null, "{\"name\":\"\",\"currency\":\"CAD\"}").code()).isEqualTo("VALIDATION_FAILED");
         assertThat(api.post("/accounts", null, "{\"currency\":\"CAD\"}").code()).isEqualTo("VALIDATION_FAILED");
+        // Postgres text cannot hold a NUL character; it must be refused here, not become a 500
+        Res nul = api.post("/accounts", null, "{\"name\":\"a\\u0000b\",\"currency\":\"CAD\"}");
+        assertThat(nul.status()).isEqualTo(400);
+        assertThat(nul.code()).isEqualTo("VALIDATION_FAILED");
         assertThat(api.post("/accounts", null, "oops").code()).isEqualTo("VALIDATION_FAILED");
 
         UUID alice = api.fundedAccount(1_000);
