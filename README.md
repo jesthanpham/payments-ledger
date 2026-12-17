@@ -66,6 +66,23 @@ curl -s localhost:8080/integrity; echo
 
 Amounts are whole cents (`500` is $5.00), never decimals.
 
+### API at a glance
+
+| Endpoint | What it does |
+|---|---|
+| `POST /accounts`, `GET /accounts/{id}` | Open an account (CAD or USD), read its balance, held and available money |
+| `GET /accounts/{id}/entries` | The account's ledger lines, newest first |
+| `POST /deposits`, `POST /withdrawals` | Money in from, or out to, the outside world |
+| `POST /transfers`, `GET /transfers/{id}` | Move money between two customers |
+| `POST /transfers/{id}/reversal` | Send a transfer's money back, once, as a new transfer |
+| `POST /holds`, `.../{id}/capture`, `.../{id}/release` | Reserve money, then pay it or free it |
+| `GET /integrity` | Re-check the ledger's rules straight from the tables |
+
+Every call that moves money needs an `Idempotency-Key` header. A repeat with the same key gets the saved reply and an
+`Idempotent-Replayed: true` header; the same key with a different request is refused. Errors are
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents with a `code` such as `INSUFFICIENT_FUNDS`. The
+full list is in [docs/design.md](docs/design.md#api-json-amounts-are-integer-cents).
+
 ## Try to break it
 
 Needs Docker and Python 3.9+. It uses its own containers and removes them afterwards.
@@ -119,7 +136,7 @@ yesterday's file checked daily at 06:00 UTC.
 python3 -m unittest discover -s crashtest
 ```
 
-87 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
+89 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
 threads sending the same payment at once. Another 26 tests cover the crash test's own checks.
 
 ## Limits
