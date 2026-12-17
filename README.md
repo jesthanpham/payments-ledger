@@ -5,6 +5,11 @@ paid twice.
 
 > **Crash test result:** 200 forced crashes during live traffic, 256,959 transfers, **0 lost and 0 duplicated**.
 
+![Demo: the database is killed halfway through a $5 payment. After a restart no money is missing, and retrying pays Mia exactly once.](docs/img/demo.gif)
+
+*Output from a real run, with the waiting cut. The payment is frozen on purpose so the crash lands at the worst moment.
+Run it yourself with `./demo/demo.sh` (needs Docker and Python 3).*
+
 It is a simulation: no real money, cards or bank connections.
 
 ## Why it's interesting
