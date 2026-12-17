@@ -43,6 +43,15 @@ class Api {
         return send(request.build());
     }
 
+    /** Uploads a CSV file body, as the bank file endpoint expects. */
+    Res postCsv(String path, byte[] body) {
+        return send(HttpRequest.newBuilder(URI.create(base + path))
+                .timeout(Duration.ofSeconds(60))
+                .header("Content-Type", "text/csv")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .build());
+    }
+
     Res get(String path) {
         return send(HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(30)).GET().build());
     }
