@@ -1,0 +1,1353 @@
+{
+  "settings": {
+    "kills": 200,
+    "workers": 8,
+    "accounts": 20,
+    "seed": 20261216,
+    "sabotage": false,
+    "app_port": 18081,
+    "db_port": 15435
+  },
+  "versions": {
+    "python": "3.9.6",
+    "docker_server": "29.8.2",
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "git_commit": "8d22b12"
+  },
+  "started_utc": "2026-12-17T03:25:50Z",
+  "duration_seconds": 843.6,
+  "kills_by_target": {
+    "both": 45,
+    "app": 69,
+    "db": 86
+  },
+  "kills": [
+    {
+      "n": 1,
+      "target": "both",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 5.6
+    },
+    {
+      "n": 2,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 3.0
+    },
+    {
+      "n": 3,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 5.5
+    },
+    {
+      "n": 4,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 5,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 6,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 7,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 3.4
+    },
+    {
+      "n": 8,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.3
+    },
+    {
+      "n": 9,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 10,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 11,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.9
+    },
+    {
+      "n": 12,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 13,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 14,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 15,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 16,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.3
+    },
+    {
+      "n": 17,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 18,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 19,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.8
+    },
+    {
+      "n": 20,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 21,
+      "target": "both",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 22,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 23,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 24,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 25,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 26,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 27,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 28,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 29,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 30,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 31,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 32,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 33,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 34,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 35,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 36,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 37,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 38,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 39,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 40,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.1
+    },
+    {
+      "n": 41,
+      "target": "both",
+      "inflight_at_kill": 8,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 42,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 43,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 44,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 45,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 46,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 47,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 48,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.7
+    },
+    {
+      "n": 49,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 50,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 51,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 52,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 53,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 54,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 55,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 56,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 57,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 58,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.3
+    },
+    {
+      "n": 59,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 60,
+      "target": "db",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 61,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 62,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 63,
+      "target": "both",
+      "inflight_at_kill": 9,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 64,
+      "target": "both",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 65,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 66,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 67,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.3
+    },
+    {
+      "n": 68,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 69,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 70,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 71,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 72,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 73,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 74,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 75,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 76,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 77,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 78,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 79,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 80,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 81,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 82,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 83,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 84,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.7
+    },
+    {
+      "n": 85,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 86,
+      "target": "both",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 87,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 88,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 89,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 90,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 91,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 92,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 93,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.8
+    },
+    {
+      "n": 94,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 95,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.3
+    },
+    {
+      "n": 96,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.3
+    },
+    {
+      "n": 97,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.7
+    },
+    {
+      "n": 98,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 99,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 100,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.7
+    },
+    {
+      "n": 101,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 102,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 103,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 104,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 105,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 106,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 107,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 108,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 109,
+      "target": "both",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 110,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 111,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 112,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.8
+    },
+    {
+      "n": 113,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 114,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.7
+    },
+    {
+      "n": 115,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 116,
+      "target": "both",
+      "inflight_at_kill": 9,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 117,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 118,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 119,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 120,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 121,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 122,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 123,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 124,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 125,
+      "target": "both",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 126,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 127,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 128,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 129,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 130,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 131,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 132,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 133,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 134,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 135,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 136,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 137,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 138,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 139,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 140,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 141,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 142,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 143,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 144,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 145,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 146,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 147,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 148,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 149,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.9
+    },
+    {
+      "n": 150,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 151,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 152,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 153,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 154,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.8
+    },
+    {
+      "n": 155,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 156,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 157,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 158,
+      "target": "app",
+      "inflight_at_kill": 10,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 159,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 160,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 161,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 162,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 163,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 164,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 165,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 166,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 167,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 168,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 169,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 170,
+      "target": "both",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 171,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 172,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 173,
+      "target": "both",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 174,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 175,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 176,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 177,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 178,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 179,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 180,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 181,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 182,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 183,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 184,
+      "target": "both",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 185,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 186,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 187,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 188,
+      "target": "app",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 189,
+      "target": "app",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 190,
+      "target": "both",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 191,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 192,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 193,
+      "target": "both",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 194,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 195,
+      "target": "db",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 196,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 197,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 198,
+      "target": "app",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 2.2
+    },
+    {
+      "n": 199,
+      "target": "both",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 200,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.3
+    }
+  ],
+  "inflight_at_kill": {
+    "min": 3,
+    "max": 10,
+    "avg": 4.2,
+    "kills_with_none_in_flight": 0
+  },
+  "operations_total": 320562,
+  "operations_by_kind_and_result": {
+    "capture:confirmed": 17069,
+    "deposit:confirmed": 40700,
+    "hold:confirmed": 37798,
+    "hold:rejected:CURRENCY_MISMATCH": 1204,
+    "hold:rejected:INSUFFICIENT_FUNDS": 64,
+    "release:confirmed": 16946,
+    "reversal:confirmed": 44822,
+    "reversal:rejected:ALREADY_REVERSED": 926,
+    "reversal:rejected:INSUFFICIENT_FUNDS": 242,
+    "reversal:rejected:NOT_REVERSIBLE": 1492,
+    "transfer:confirmed": 114422,
+    "transfer:rejected:CURRENCY_MISMATCH": 3548,
+    "transfer:rejected:INSUFFICIENT_FUNDS": 1006,
+    "withdrawal:confirmed": 39946,
+    "withdrawal:rejected:INSUFFICIENT_FUNDS": 377
+  },
+  "retries": {
+    "operations_retried": 1484,
+    "retried_not_duplicates": 1317,
+    "lost_answer_commits": 164,
+    "lost_answer_money_minor_by_currency": {
+      "USD": 1729385,
+      "CAD": 2740934
+    },
+    "lost_answer_by_kind": {
+      "transfer": 58,
+      "withdrawal": 20,
+      "hold": 24,
+      "reversal": 26,
+      "capture": 12,
+      "deposit": 15,
+      "release": 9
+    },
+    "deliberate_duplicates": 32502,
+    "replays_of_confirmed_keys": 26265
+  },
+  "client_counters": {
+    "no_answer:RemoteDisconnected": 1245,
+    "no_answer:ConnectionRefusedError": 3571,
+    "no_answer:ConnectionResetError": 3125,
+    "no_answer:HTTP503": 1068,
+    "no_answer:IncompleteRead": 1,
+    "no_answer:BrokenPipeError": 1
+  },
+  "database": {
+    "transfers": 256959,
+    "accounts": 22,
+    "keys": 311703,
+    "holds": 37798
+  },
+  "checks": [
+    {
+      "name": "app_integrity_endpoint",
+      "ok": true,
+      "detail": "GET /integrity ok=True"
+    },
+    {
+      "name": "invariants_1_to_4_sql",
+      "ok": true,
+      "detail": "all zero (inv1_entries_sum_zero_per_currency, inv1_entries_sum_zero_per_transfer, inv2_balance_after_matches_running_sum, inv2_balance_equals_sum_of_entries, inv3_no_negative_available_money, inv4_held_equals_active_holds)"
+    },
+    {
+      "name": "answers_definite_and_documented",
+      "ok": true,
+      "detail": "320562 operations, all answers documented"
+    },
+    {
+      "name": "confirmed_transfers_exist_once",
+      "ok": true,
+      "detail": "256959 confirmed transfers each exist exactly once"
+    },
+    {
+      "name": "transfers_equal_what_clients_were_told",
+      "ok": true,
+      "detail": "256959 told, 256959 stored, missing 0, unexplained 0"
+    },
+    {
+      "name": "keys_match_and_never_share_a_transfer",
+      "ok": true,
+      "detail": "311703 keys, each matches what its client was told"
+    },
+    {
+      "name": "duplicates_agree",
+      "ok": true,
+      "detail": "32502 duplicated requests, all agree"
+    },
+    {
+      "name": "replays_return_stored_answer",
+      "ok": true,
+      "detail": "26265 replays returned the stored answer"
+    },
+    {
+      "name": "rejected_operations_moved_nothing",
+      "ok": true,
+      "detail": "9710 rejections, none left a key behind"
+    },
+    {
+      "name": "holds_match",
+      "ok": true,
+      "detail": "37798 holds match"
+    },
+    {
+      "name": "balances_match_client_records",
+      "ok": true,
+      "detail": "22 accounts match to the cent"
+    },
+    {
+      "name": "total_customer_money",
+      "ok": true,
+      "detail": "customer money {'CAD': 72800154, 'USD': 21685308}"
+    },
+    {
+      "name": "every_kill_landed_with_requests_in_flight",
+      "ok": true,
+      "detail": "in flight at kill: [7, 5, 3, 5, 3, 4, 6, 5, 4, 5, 6, 4, 7, 6, 3, 4, 3, 6, 3, 3, 4, 5, 4, 4, 3, 4, 5, 3, 5, 3, 3, 5, 3, 7, 4, 5, 4, 6, 3, 3, 8, 3, 3, 5, 3, 7, 5, 3, 4, 4, 3, 3, 4, 6, 4, 4, 4, 7, 4, 7, 4, 3, 9, 6, 3, 4, 6, 3, 3, 5, 6, 3, 6, 5, 4, 5, 3, 3, 3, 4, 3, 4, 6, 3, 3, 6, 5, 4, 6, 6, 5, 5, 3, 3, 3, 4, 3, 3, 4, 3, 4, 3, 3, 5, 3, 3, 3, 3, 4, 4, 4, 3, 3, 5, 5, 9, 3, 5, 6, 3, 5, 3, 3, 4, 4, 4, 3, 3, 3, 3, 5, 4, 5, 5, 3, 5, 5, 3, 3, 3, 5, 3, 5, 3, 3, 5, 5, 3, 3, 3, 3, 4, 5, 3, 3, 4, 3, 10, 3, 3, 5, 4, 3, 7, 3, 4, 3, 4, 3, 4, 3, 5, 4, 3, 3, 7, 3, 3, 3, 4, 5, 3, 4, 7, 3, 4, 3, 3, 6, 4, 5, 3, 5, 5, 5, 3, 5, 4, 3, 6]"
+    }
+  ],
+  "unexplained_transfers": 0,
+  "outcome": "PASS (exit 0)"
+}

@@ -1,0 +1,130 @@
+# Crash-Safe Payments Ledger
+
+A small bank backend that moves simulated money, and a test that keeps killing it to prove no cent is lost or
+paid twice.
+
+> **Crash test result:** 200 forced crashes during live traffic, 256,959 transfers, **0 lost and 0 duplicated**.
+
+It is a simulation: no real money, cards or bank connections.
+
+## Why it's interesting
+
+Moving money is two writes: take it from one account, add it to another. If the server dies between them, money
+disappears. If the reply is lost and the client tries again, money can move twice. This project handles both.
+
+| Problem | What stops it |
+|---|---|
+| Crash halfway through a transfer | Both sides are written in one database transaction: all or nothing |
+| Client retries after a lost reply | An idempotency key, saved in the **same** transaction as the money |
+| Two requests spend the same money | Account rows are locked before the balance is checked |
+| A→B and B→A at once block each other forever | Locks are always taken in the same order |
+| A bug writes half a transfer | Postgres itself refuses to commit entries that don't sum to zero |
+| Someone edits history | Triggers reject any update or delete of ledger rows |
+
+## How one transfer works
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as App
+  participant P as Postgres
+  C->>A: POST /transfers (Idempotency-Key: abc)
+  A->>P: BEGIN, then claim key abc
+  Note over P: A second request with abc waits here
+  A->>P: Lock both accounts, in a fixed order
+  A->>A: Check currency and available money
+  A->>P: Write transfer, -$5 entry, +$5 entry, new balances
+  A->>P: Save the reply on key abc, then COMMIT
+  A->>C: 201 Created
+  Note over C,A: Reply lost? Retry with abc and get the saved reply
+```
+
+## Try it
+
+Needs Docker.
+
+```bash
+docker compose up --build -d
+```
+
+Then create two accounts and move some money:
+
+```bash
+new_account() { curl -s localhost:8080/accounts -H 'Content-Type: application/json' -d "{\"name\":\"$1\",\"currency\":\"CAD\"}" | sed 's/.*"id":"\([^"]*\)".*/\1/'; }
+SAM=$(new_account Sam); MIA=$(new_account Mia)
+curl -s localhost:8080/deposits  -H 'Content-Type: application/json' -H 'Idempotency-Key: pay-1' -d "{\"accountId\":\"$SAM\",\"amountMinor\":1000,\"currency\":\"CAD\"}"; echo
+# Send the same transfer twice: the money moves once
+for i in 1 2; do curl -s localhost:8080/transfers -H 'Content-Type: application/json' -H 'Idempotency-Key: pay-2' -d "{\"fromAccountId\":\"$SAM\",\"toAccountId\":\"$MIA\",\"amountMinor\":500,\"currency\":\"CAD\"}"; echo; done
+curl -s localhost:8080/accounts/$MIA; echo
+curl -s localhost:8080/integrity; echo
+```
+
+Amounts are whole cents (`500` is $5.00), never decimals.
+
+## Try to break it
+
+Needs Docker and Python 3.9+. It uses its own containers and removes them afterwards.
+
+```bash
+python3 crashtest/crashtest.py --kills 10
+```
+
+Many clients send transfers, holds, reversals and duplicates while the script kills the app, the database or both
+with `SIGKILL`. It then asks Postgres directly what happened and compares that with what each client was told.
+
+A test that can't fail proves nothing, so `--sabotage` makes clients retry with a *new* key. That causes real double
+payments, and the run must fail:
+
+```bash
+python3 crashtest/crashtest.py --kills 20 --sabotage
+```
+
+### Latest recorded run
+
+200 crashes in 14 minutes, with 8 client threads ([full report](docs/results/crashtest-20261216.json)):
+
+| | |
+|---|---|
+| Crashes | 69 app, 86 database, 45 both |
+| Requests in progress at each crash | 3 to 10, average 4.2 |
+| Operations attempted | 320,562 |
+| Transfers stored | 256,959, exactly the ones clients were told about |
+| Lost / duplicated transfers | 0 / 0 |
+| Account balances matching the clients' own records | 22 of 22, to the cent |
+| Payments that went through but whose confirmation never arrived | 131, all resolved by retrying with the same key |
+
+A separate 20-crash `--sabotage` run failed as it should: it found 25 transfers no client knew about.
+
+## Reconciliation
+
+Banks compare their own records with a partner's every day. Upload a bank file for a past day, and the app reports
+what is missing, duplicated or different, with a likely cause for each. It only reports and never moves money.
+
+```bash
+curl -s "localhost:8080/reconciliations?date=2026-01-31" -H 'Content-Type: text/csv' --data-binary @bank-file.csv
+```
+
+The file has four columns: `reference,kind,amount_minor,currency`. Set `ledger.reconciliation.directory` to have
+yesterday's file checked daily at 06:00 UTC.
+
+## Tests
+
+```bash
+./mvnw verify
+python3 -m unittest discover -s crashtest
+```
+
+87 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
+threads sending the same payment at once. Another 26 tests cover the crash test's own checks.
+
+## Limits
+
+- `SIGKILL` simulates a crashed process, not a power cut or a failed disk.
+- One Postgres is the single source of truth. There is no replica or failover: while it is down, the API answers 503.
+- All deposits in one currency lock the same "outside world" account, so they run one at a time.
+- There is no login, so it must not be exposed to the internet.
+- No currency conversion, fees or partial captures.
+
+The full design and the alternatives considered are in [docs/design.md](docs/design.md).
+
+**Built with:** Java 25, Spring Boot, PostgreSQL, Flyway, Docker, JUnit, Testcontainers, GitHub Actions, Python
