@@ -96,5 +96,5 @@ no unexplained transfer exists; total customer money equals deposits minus withd
 It also records how many requests were in flight at each kill, so "killed mid-transfer" is measured, not assumed.
 It prints a summary, writes `out/crashtest-<seed>.json`, and exits non-zero on any violation.
 **Limit to state honestly:** SIGKILL tests process crashes, not power cuts or failed disks.
-The test must be shown able to fail: `--sabotage` runs the app with a Spring profile that commits the two sides of a
-transfer separately, and the test must catch it.
+The test must be shown able to fail: `--sabotage` makes the script's clients retry with a *new* key each time, as a client
+without idempotency would. That double-pays, and the checks must catch it. The app itself has no broken mode.
