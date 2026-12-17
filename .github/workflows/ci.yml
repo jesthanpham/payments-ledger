@@ -7,6 +7,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest # has Docker, which Testcontainers needs
+    timeout-minutes: 20 # a hung test (for example a lock that never frees) fails the run instead of using up hours
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -15,5 +16,12 @@ jobs:
           java-version: 25
           cache: maven
       - run: ./mvnw -B verify
+      - name: Keep the test reports when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: target/surefire-reports/
+          retention-days: 7
       - name: Crash test checks (unit tests only, no kills)
         run: python3 -m unittest discover -s crashtest
