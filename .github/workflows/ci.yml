@@ -15,7 +15,15 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
-      - run: ./mvnw -B verify
+      - run: ./mvnw -B verify # also fails if coverage drops below the floor set in pom.xml
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Keep the test reports when something fails
         if: failure()
         uses: actions/upload-artifact@v4

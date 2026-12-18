@@ -1,0 +1,262 @@
+{
+  "settings": {
+    "kills": 20,
+    "workers": 16,
+    "accounts": 20,
+    "seed": 20261218,
+    "sabotage": true,
+    "app_port": 18081,
+    "db_port": 15435
+  },
+  "versions": {
+    "python": "3.15.3",
+    "docker_server": "29.8.2",
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "git_commit": "ded5e3c"
+  },
+  "started_utc": "2026-12-18T17:07:48Z",
+  "duration_seconds": 100.1,
+  "kills_by_target": {
+    "app": 5,
+    "both": 8,
+    "db": 7
+  },
+  "kills": [
+    {
+      "n": 1,
+      "target": "app",
+      "inflight_at_kill": 8,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 2,
+      "target": "both",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 4.6
+    },
+    {
+      "n": 3,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.3
+    },
+    {
+      "n": 4,
+      "target": "db",
+      "inflight_at_kill": 15,
+      "recovery_seconds": 1.1
+    },
+    {
+      "n": 5,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 6,
+      "target": "app",
+      "inflight_at_kill": 8,
+      "recovery_seconds": 2.7
+    },
+    {
+      "n": 7,
+      "target": "db",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 8,
+      "target": "db",
+      "inflight_at_kill": 3,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 9,
+      "target": "app",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 10,
+      "target": "db",
+      "inflight_at_kill": 4,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 11,
+      "target": "db",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 1.2
+    },
+    {
+      "n": 12,
+      "target": "both",
+      "inflight_at_kill": 6,
+      "recovery_seconds": 4.6
+    },
+    {
+      "n": 13,
+      "target": "both",
+      "inflight_at_kill": 10,
+      "recovery_seconds": 4.6
+    },
+    {
+      "n": 14,
+      "target": "app",
+      "inflight_at_kill": 5,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 15,
+      "target": "both",
+      "inflight_at_kill": 16,
+      "recovery_seconds": 4.9
+    },
+    {
+      "n": 16,
+      "target": "both",
+      "inflight_at_kill": 11,
+      "recovery_seconds": 4.7
+    },
+    {
+      "n": 17,
+      "target": "both",
+      "inflight_at_kill": 7,
+      "recovery_seconds": 4.8
+    },
+    {
+      "n": 18,
+      "target": "both",
+      "inflight_at_kill": 16,
+      "recovery_seconds": 4.6
+    },
+    {
+      "n": 19,
+      "target": "app",
+      "inflight_at_kill": 14,
+      "recovery_seconds": 2.1
+    },
+    {
+      "n": 20,
+      "target": "both",
+      "inflight_at_kill": 11,
+      "recovery_seconds": 4.7
+    }
+  ],
+  "inflight_at_kill": {
+    "min": 3,
+    "max": 16,
+    "avg": 8.5,
+    "kills_with_none_in_flight": 0
+  },
+  "operations_total": 54781,
+  "operations_by_kind_and_result": {
+    "capture:confirmed": 2924,
+    "capture:rejected:HOLD_NOT_ACTIVE": 2,
+    "deposit:confirmed": 7022,
+    "hold:confirmed": 6526,
+    "hold:rejected:CURRENCY_MISMATCH": 168,
+    "hold:rejected:INSUFFICIENT_FUNDS": 16,
+    "release:confirmed": 2899,
+    "release:rejected:HOLD_NOT_ACTIVE": 2,
+    "reversal:confirmed": 7575,
+    "reversal:rejected:ALREADY_REVERSED": 163,
+    "reversal:rejected:INSUFFICIENT_FUNDS": 90,
+    "reversal:rejected:NOT_REVERSIBLE": 231,
+    "transfer:confirmed": 19209,
+    "transfer:rejected:CURRENCY_MISMATCH": 575,
+    "transfer:rejected:INSUFFICIENT_FUNDS": 467,
+    "withdrawal:confirmed": 6742,
+    "withdrawal:rejected:INSUFFICIENT_FUNDS": 170
+  },
+  "retries": {
+    "operations_retried": 300,
+    "retried_not_duplicates": 267,
+    "lost_answer_commits": 0,
+    "lost_answer_money_minor_by_currency": {},
+    "lost_answer_by_kind": {},
+    "deliberate_duplicates": 5658,
+    "replays_of_confirmed_keys": 4521
+  },
+  "client_counters": {
+    "no_answer:RemoteDisconnected": 240,
+    "no_answer:ConnectionRefusedError": 1033,
+    "no_answer:ConnectionResetError": 632,
+    "no_answer:HTTP503": 231
+  },
+  "database": {
+    "transfers": 43520,
+    "accounts": 22,
+    "keys": 52949,
+    "holds": 6528
+  },
+  "checks": [
+    {
+      "name": "app_integrity_endpoint",
+      "ok": true,
+      "detail": "GET /integrity ok=True"
+    },
+    {
+      "name": "invariants_1_to_4_sql",
+      "ok": true,
+      "detail": "all zero (inv1_entries_sum_zero_per_currency, inv1_entries_sum_zero_per_transfer, inv2_balance_after_matches_running_sum, inv2_balance_equals_sum_of_entries, inv3_no_negative_available_money, inv4_held_equals_active_holds)"
+    },
+    {
+      "name": "answers_definite_and_documented",
+      "ok": true,
+      "detail": "54781 operations, all answers documented"
+    },
+    {
+      "name": "confirmed_transfers_exist_once",
+      "ok": true,
+      "detail": "43472 confirmed transfers each exist exactly once"
+    },
+    {
+      "name": "transfers_equal_what_clients_were_told",
+      "ok": false,
+      "detail": "43472 told, 43520 stored, missing 0, unexplained 48 | missing: [] | unexplained: ['0501c1af-458b-424c-bf04-35c3114391aa', '0b9055b7-31ef-4d4a-9ef2-54567424310b', '1ad94f3b-b391-4581-82fc-686ede2d8282', '... 45 more']"
+    },
+    {
+      "name": "keys_match_and_never_share_a_transfer",
+      "ok": false,
+      "detail": "28 keys in the database that no client saw confirmed, e.g. ['ct-0e1d9ee9963ce2d7b87a6139c225f754', 'ct-15250ec240b1a71b35de3680ca4d9538', 'ct-1c43410900cd82e19db1161d004c0e7a', '... 25 more']"
+    },
+    {
+      "name": "duplicates_agree",
+      "ok": false,
+      "detail": "duplicate of ct-45732bcb1d06ecdfddd679115a650c74 rejected (ALREADY_REVERSED) after the key was confirmed; duplicate of ct-8c728efb8c5542d9044c7bffa1cd6eb4 rejected (ALREADY_REVERSED) after the key was confirmed; duplicate of ct-ae6c6c851d1a5644cccf95db1b07ad00 rejected (ALREADY_REVERSED) after the key was confirmed; duplicates of ct-0081339192427326beae1c45f8488ab6 got different ids; duplicates of ct-0081339192427326beae1c45f8488ab6 were both executed; ... 46 more"
+    },
+    {
+      "name": "replays_return_stored_answer",
+      "ok": true,
+      "detail": "4521 replays returned the stored answer"
+    },
+    {
+      "name": "rejected_operations_moved_nothing",
+      "ok": true,
+      "detail": "2088 rejections, none left a key behind"
+    },
+    {
+      "name": "holds_match",
+      "ok": false,
+      "detail": "hold 3b6524d3-c877-4c6b-bd8a-c3cc1ba6133b exists but no client was told; hold 40431e94-1a93-4c04-bbef-56b0165706ac: database RELEASED, expected ACTIVE; hold 5047fd8f-7e81-411c-a37e-f07bfe970266: database CAPTURED, expected ACTIVE; hold 8d10e91a-e084-4ca7-ad16-e5061416545e: database CAPTURED, expected ACTIVE; hold 99c6ade9-23ca-4acf-905e-557ccfe01ade exists but no client was told; ... 1 more"
+    },
+    {
+      "name": "balances_match_client_records",
+      "ok": false,
+      "detail": "account 00000000-0000-0000-0000-000000000001 balance: database -23093755, clients say -23067232; account 00000000-0000-0000-0000-000000000002 balance: database -7350738, clients say -7500562; account 0eba1de8-fc7a-4b4a-a89f-20aeb511e0a5 balance: database 1770908, clients say 1759005; account 413d0ae4-48b9-49a2-afa7-ac86b145a91e balance: database 1195203, clients say 1013761; account 413d0ae4-48b9-49a2-afa7-ac86b145a91e held: database 397011, clients say 397228; ... 22 more"
+    },
+    {
+      "name": "total_customer_money",
+      "ok": false,
+      "detail": "CAD: database 23093755, expected 23067232; USD: database 7350738, expected 7500562"
+    },
+    {
+      "name": "every_kill_landed_with_requests_in_flight",
+      "ok": true,
+      "detail": "in flight at kill: [8, 6, 4, 15, 6, 8, 7, 3, 7, 4, 6, 6, 10, 5, 16, 11, 7, 16, 14, 11]"
+    }
+  ],
+  "unexplained_transfers": 48,
+  "outcome": "FAIL (exit 1): sabotage caught, 48 transfers no client was ever told about (double payments)"
+}

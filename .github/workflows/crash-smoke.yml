@@ -1,0 +1,74 @@
+name: Crash smoke test
+
+# A short run of the crash test, so the main claim (no money lost or paid twice when the app is killed)
+# is checked on every change. The long run, with 200 kills, is recorded in docs/results/.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  survives-kills:
+    runs-on: ubuntu-latest # has Docker, which the crash test uses
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kill the app and database 5 times while money moves
+        shell: bash
+        run: |
+          # Exit codes: 0 passed, 1 a check failed, 2 inconclusive. Only code 2 is retried, once.
+          set +e
+          python3 crashtest/crashtest.py --kills 5 --workers 8
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "Exit 2 (inconclusive): trying once more"
+            python3 crashtest/crashtest.py --kills 5 --workers 8
+            code=$?
+          fi
+          exit "$code"
+      - name: Keep the crash report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashtest-report
+          path: out/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  catches-sabotage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retry with a new key each time, which must be caught
+        shell: bash
+        run: |
+          # The run must exit 1 AND print "sabotage caught", because a crash in the script also exits 1.
+          # Exit 2 (inconclusive) is retried once.
+          set +e
+          log="$RUNNER_TEMP/sabotage.log"
+          for _ in 1 2; do
+            python3 crashtest/crashtest.py --kills 5 --workers 16 --sabotage 2>&1 | tee "$log"
+            code=${PIPESTATUS[0]}
+            [ "$code" -ne 2 ] && break
+            echo "Exit 2 (inconclusive): trying once more"
+          done
+          if [ "$code" -ne 1 ]; then
+            echo "Expected exit 1 (sabotage caught), got $code"
+            exit 1
+          fi
+          if ! grep -q "sabotage caught" "$log"; then
+            echo "Exit 1 without the line 'sabotage caught': the script failed in some other way"
+            exit 1
+          fi
+      - name: Keep the crash report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crashtest-sabotage-report
+          path: out/*.json
+          if-no-files-found: ignore
+          retention-days: 14

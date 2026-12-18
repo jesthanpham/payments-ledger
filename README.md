@@ -79,9 +79,11 @@ Amounts are whole cents (`500` is $5.00), never decimals.
 | `GET /integrity` | Re-check the ledger's rules straight from the tables |
 
 Every call that moves money needs an `Idempotency-Key` header. A repeat with the same key gets the saved reply and an
-`Idempotent-Replayed: true` header; the same key with a different request is refused. Errors are
+`Idempotent-Replayed: true` header; the same key with a different request is refused. The replay has the same content
+as the first reply but is not byte for byte identical, because Postgres `jsonb` may reorder the fields. Errors are
 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents with a `code` such as `INSUFFICIENT_FUNDS`. The
-full list is in [docs/design.md](docs/design.md#api-json-amounts-are-integer-cents).
+full list is in [docs/design.md](docs/design.md#api-json-amounts-are-integer-cents), and every endpoint is described in
+[docs/openapi.yaml](docs/openapi.yaml), which a test keeps in step with the code.
 
 ## Try to break it
 
@@ -115,7 +117,11 @@ python3 crashtest/crashtest.py --kills 20 --sabotage
 | Account balances matching the clients' own records | 22 of 22, to the cent |
 | Payments that went through but whose confirmation never arrived | 131, all resolved by retrying with the same key |
 
-A separate 20-crash `--sabotage` run failed as it should: it found 25 transfers no client knew about.
+In CI, a shorter run (5 kills) must pass on every pull request and push to main, and a 5-kill `--sabotage` run must
+fail with "sabotage caught" ([workflow](.github/workflows/crash-smoke.yml)).
+
+A separate 20-crash `--sabotage` run (16 client threads, commit `ded5e3c`, [full report](docs/results/crashtest-20261218.json))
+failed as it should: it found 48 transfers no client knew about.
 
 ## Reconciliation
 
@@ -136,7 +142,10 @@ yesterday's file checked daily at 06:00 UTC.
 python3 -m unittest discover -s crashtest
 ```
 
-89 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
+Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `dbe0db0`). CI
+fails the build if line coverage drops below 97% or branch coverage below 92%, and keeps the report as a download.
+
+116 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
 threads sending the same payment at once. Another 26 tests cover the crash test's own checks.
 
 ## Limits

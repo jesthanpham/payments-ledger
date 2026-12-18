@@ -39,13 +39,89 @@ The crash test is a Python 3.9+ standard-library script, because it must live ou
 - `idempotency_keys(key text pk, request_hash, response_status int, response_body jsonb null until done, created_at)`.
 - `reconciliation_runs` and `reconciliation_items` (see Reconciliation).
 
+```mermaid
+erDiagram
+  accounts {
+    uuid id PK
+    text name
+    char3 currency "CAD or USD"
+    text type "CUSTOMER or EXTERNAL"
+    bigint balance_minor
+    bigint held_minor
+    timestamptz created_at
+  }
+  holds {
+    uuid id PK
+    uuid from_account_id FK
+    uuid to_account_id FK
+    bigint amount_minor
+    char3 currency
+    text status "ACTIVE, CAPTURED or RELEASED"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  transfers {
+    uuid id PK
+    text kind "DEPOSIT, WITHDRAWAL, TRANSFER, CAPTURE or REVERSAL"
+    uuid from_account_id FK
+    uuid to_account_id FK
+    bigint amount_minor
+    char3 currency
+    uuid reverses_transfer_id FK "unique, null unless a reversal"
+    uuid hold_id FK "unique, null unless a capture"
+    timestamptz created_at
+  }
+  entries {
+    bigint id PK
+    uuid transfer_id FK
+    uuid account_id FK
+    bigint amount_minor
+    bigint balance_after_minor
+    timestamptz created_at
+  }
+  idempotency_keys {
+    text key PK
+    text request_hash
+    int response_status "null until done"
+    jsonb response_body "null until done"
+    timestamptz created_at
+  }
+  reconciliation_runs {
+    uuid id PK
+    date run_date
+    timestamptz created_at
+    int ledger_rows
+    int bank_rows
+    int matched
+  }
+  reconciliation_items {
+    bigint id PK
+    uuid run_id FK
+    text type
+    text reference
+    text ledger_value "null if none"
+    text bank_value "null if none"
+    text likely_cause
+  }
+  accounts ||--o{ holds : "from_account_id, to_account_id"
+  accounts ||--o{ transfers : "from_account_id, to_account_id"
+  accounts ||--o{ entries : account_id
+  transfers ||--|{ entries : "transfer_id (exactly two)"
+  transfers |o--o| transfers : "reverses_transfer_id"
+  holds |o--o| transfers : "hold_id (a capture)"
+  reconciliation_runs ||--o{ reconciliation_items : run_id
+```
+
+`idempotency_keys` has no foreign keys: a key is just text. Its `response_body` is `jsonb`, which does not keep the
+original field order or spacing, so a replayed reply is equal in content to the first one, not byte-identical.
+
 Database-level backstops: triggers reject UPDATE/DELETE/TRUNCATE on `entries` and `transfers`; a DEFERRABLE INITIALLY
 DEFERRED constraint trigger rejects, at commit, any transfer whose entries are not exactly two summing to zero
 (fire it from inserts on both `transfers` and `entries`).
 
 ## How one money request runs (a single READ COMMITTED transaction)
 1. `INSERT` the idempotency key `ON CONFLICT DO NOTHING`. A concurrent duplicate blocks here until the first finishes.
-2. If nothing was inserted, the key already committed: same request hash returns the stored status and body with header
+2. If nothing was inserted, the key already committed: same request hash returns the stored status and body (equal in content, not byte-identical, because `jsonb` reorders fields) with header
    `Idempotent-Replayed: true`; a different hash returns 422 `IDEMPOTENCY_KEY_REUSED`.
 3. Lock the hold or original transfer row if there is one, then lock both account rows `FOR UPDATE` **in id order**,
    so two opposite transfers cannot deadlock.
@@ -72,9 +148,13 @@ The request hash covers operation, path ids and the parsed fields (not raw JSON,
 | `GET /integrity` | checks invariants 1-4 with SQL; `{ok, checks:[{name, violations}]}`; 200 either way |
 Every POST except `/accounts` and `/reconciliations` requires an `Idempotency-Key` header (1..128 chars), else 400
 `IDEMPOTENCY_KEY_REQUIRED`. Errors are RFC 9457 problem details with a `code` property: `VALIDATION_FAILED` 400,
-`ACCOUNT_NOT_FOUND`/`TRANSFER_NOT_FOUND`/`HOLD_NOT_FOUND` 404, `INSUFFICIENT_FUNDS`, `CURRENCY_MISMATCH`,
-`SAME_ACCOUNT`, `NOT_REVERSIBLE` 422, `ALREADY_REVERSED`, `HOLD_NOT_ACTIVE` 409. A database outage returns 503
-`TEMPORARILY_UNAVAILABLE`, meaning "outcome unknown, retry with the same key". Amount cap: 1..1_000_000_000_00.
+`ACCOUNT_NOT_FOUND`/`TRANSFER_NOT_FOUND`/`HOLD_NOT_FOUND`/`RECONCILIATION_NOT_FOUND` 404, `INSUFFICIENT_FUNDS`,
+`CURRENCY_MISMATCH`, `SAME_ACCOUNT`, `NOT_REVERSIBLE` 422, `ALREADY_REVERSED`, `HOLD_NOT_ACTIVE` 409,
+`FILE_TOO_LARGE` 413 (a bank file over 5 MiB). A database outage returns 503
+`TEMPORARILY_UNAVAILABLE`, meaning "outcome unknown, retry with the same key". Any other unexpected failure returns 500
+`INTERNAL_ERROR` with a fixed message; the details go to the log only. Errors raised by Spring itself (unknown path,
+wrong method or media type) use the codes `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `UNSUPPORTED_MEDIA_TYPE`, and any
+other status gets `ERROR`. Amount cap: 1..1_000_000_000_00.
 
 ## Reconciliation
 The bank's daily file is CSV: `reference,kind,amount_minor,currency`, where reference is our transfer id.

@@ -1,0 +1,959 @@
+openapi: 3.1.0
+info:
+  title: Crash-Safe Payments Ledger API
+  version: 0.0.1
+  summary: A simulated bank backend. No real money, cards or bank connections.
+  description: |
+    All amounts are whole minor units (cents): `500` is 5.00. Decimals such as `10.5` or `"10"` are rejected.
+    There is no login, so the API must not be exposed to the internet.
+
+    ## Idempotency
+    Every call that moves money (`/deposits`, `/withdrawals`, `/transfers`, `/transfers/{id}/reversal`, `/holds`,
+    `/holds/{id}/capture`, `/holds/{id}/release`) requires an `Idempotency-Key` header of 1 to 128 characters.
+    The key is saved in the same database transaction as the money, so a retry can never pay twice.
+
+    * Same key and the same request: the saved reply is returned with the original status and the header
+      `Idempotent-Replayed: true`. A replay is equal in content to the first reply but is **not byte-identical**:
+      the reply is stored as `jsonb`, which normalises key order and whitespace, so compare parsed JSON.
+    * Same key and a different request: 422 `IDEMPOTENCY_KEY_REUSED`. "The same request" means the same operation,
+      path ids and parsed fields, so whitespace and field order in the JSON do not matter.
+    * A request that fails (any 4xx or 5xx) is rolled back together with its key, so the failure is not remembered
+      and a retry with the same key is judged afresh.
+    * 503 `TEMPORARILY_UNAVAILABLE` means the outcome is unknown. Retry with the same key until you get a definite answer.
+
+    `POST /accounts` and `POST /reconciliations` do not move money and take no key.
+
+    ## Errors
+    Every error is an RFC 9457 problem document (`application/problem+json`) with a `code` property. The full list
+    of codes and their statuses is in the `Problem` schema. Any path answers 404 `NOT_FOUND` when it does not exist,
+    and a wrong method on an existing path answers 405 `METHOD_NOT_ALLOWED` (without an `Allow` header). These are not repeated
+    on every operation.
+servers:
+  - url: http://localhost:8080
+security: [] # there is no login
+tags:
+  - name: Accounts
+    description: Open accounts and read balances and ledger lines.
+  - name: Money
+    description: Deposits, withdrawals, transfers and reversals. All need an Idempotency-Key.
+  - name: Holds
+    description: Reserve money, then pay it out or free it. All need an Idempotency-Key.
+  - name: Integrity
+    description: Re-check the ledger's rules from the tables.
+  - name: Reconciliation
+    description: Compare a bank's daily file with the ledger. Reports only; never moves money.
+  - name: Operations
+    description: Health check.
+paths:
+  /accounts:
+    post:
+      tags: [Accounts]
+      operationId: createAccount
+      summary: Open a customer account
+      description: The account starts at zero. Only CAD and USD exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+      responses:
+        '201':
+          description: The new account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /accounts/{id}:
+    get:
+      tags: [Accounts]
+      operationId: getAccount
+      summary: Read an account's balance, held money and available money
+      description: The two built-in accounts that stand for the outside world are not visible here and answer 404.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /accounts/{id}/entries:
+    get:
+      tags: [Accounts]
+      operationId: listEntries
+      summary: The account's ledger lines, newest first
+      description: |
+        Page backwards by passing the smallest `id` of the previous page as `beforeId`.
+        The page is empty when there are no older entries.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: limit
+          in: query
+          description: Page size.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: beforeId
+          in: query
+          description: Only entries with an id below this one.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Up to `limit` entries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Entry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /deposits:
+    post:
+      tags: [Money]
+      operationId: deposit
+      summary: Money in from the outside world
+      description: Creates a `DEPOSIT` transfer from the built-in external account of that currency.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountAmountRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/TransferCreated'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: |
+            `CURRENCY_MISMATCH` (the account is in another currency than the request) or `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /withdrawals:
+    post:
+      tags: [Money]
+      operationId: withdraw
+      summary: Money out to the outside world
+      description: Creates a `WITHDRAWAL` transfer to the built-in external account. Held money cannot be withdrawn.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountAmountRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/TransferCreated'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: |
+            `INSUFFICIENT_FUNDS` (less available money than the amount), `CURRENCY_MISMATCH` or `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /transfers:
+    post:
+      tags: [Money]
+      operationId: transfer
+      summary: Move money between two customer accounts
+      description: Creates a `TRANSFER`. Both accounts and the request must use the same currency. Held money cannot be spent.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TwoAccountRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/TransferCreated'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: |
+            `SAME_ACCOUNT`, `CURRENCY_MISMATCH`, `INSUFFICIENT_FUNDS` or `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /transfers/{id}:
+    get:
+      tags: [Money]
+      operationId: getTransfer
+      summary: Read a transfer
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The transfer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '404':
+          description: '`TRANSFER_NOT_FOUND`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /transfers/{id}/reversal:
+    post:
+      tags: [Money]
+      operationId: reverseTransfer
+      summary: Send a transfer's money back, once, as a new transfer
+      description: |
+        Creates a `REVERSAL` transfer in the opposite direction. A transfer can be reversed once, and a reversal
+        cannot be reversed. The reversal fails if the receiver no longer has the money available. A deposit can be
+        reversed too, and a captured hold's `CAPTURE` transfer can be refunded this way. There is no request body.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/TransferCreated'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          description: '`TRANSFER_NOT_FOUND`, or `ACCOUNT_NOT_FOUND`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: '`ALREADY_REVERSED`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: |
+            `NOT_REVERSIBLE` (the transfer is itself a reversal), `INSUFFICIENT_FUNDS` (the receiver spent the money or
+            has it on hold) or `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /holds:
+    post:
+      tags: [Holds]
+      operationId: placeHold
+      summary: Reserve money on the sender's account
+      description: |
+        The amount stays in the sender's balance but stops being available. It is later paid out with a capture
+        or freed with a release.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TwoAccountRequest'
+      responses:
+        '201':
+          description: The new `ACTIVE` hold.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          description: |
+            `SAME_ACCOUNT`, `CURRENCY_MISMATCH`, `INSUFFICIENT_FUNDS` or `IDEMPOTENCY_KEY_REUSED`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /holds/{id}/capture:
+    post:
+      tags: [Holds]
+      operationId: captureHold
+      summary: Pay out a hold in full
+      description: Creates a `CAPTURE` transfer for the whole held amount and marks the hold `CAPTURED`. There is no request body.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/TransferCreated'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          description: '`HOLD_NOT_FOUND`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/HoldNotActive'
+        '422':
+          description: '`IDEMPOTENCY_KEY_REUSED`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /holds/{id}/release:
+    post:
+      tags: [Holds]
+      operationId: releaseHold
+      summary: Free a hold's money
+      description: Marks the hold `RELEASED` and makes the money available again. There is no request body.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The hold, now `RELEASED`.
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hold'
+        '400':
+          $ref: '#/components/responses/MoneyBadRequest'
+        '404':
+          description: '`HOLD_NOT_FOUND`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/HoldNotActive'
+        '422':
+          description: '`IDEMPOTENCY_KEY_REUSED`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /integrity:
+    get:
+      tags: [Integrity]
+      operationId: checkIntegrity
+      summary: Re-check the ledger's rules straight from the tables
+      description: |
+        Runs five read-only queries in one REPEATABLE READ snapshot, so transfers committing meanwhile cannot look like
+        violations. Answers 200 whether or not the ledger is healthy: look at `ok`.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrityReport'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /reconciliations:
+    post:
+      tags: [Reconciliation]
+      operationId: uploadBankFile
+      summary: Compare a bank file with the ledger for one past UTC day
+      description: |
+        The file covers DEPOSIT and WITHDRAWAL transfers only. The first line must be
+        `reference,kind,amount_minor,currency`, followed by one line per transaction: UTF-8, exactly four plain
+        columns, no quotes, amounts as digits only. CRLF line endings and a leading byte order mark are accepted.
+        A malformed file is rejected whole with its line number. The result is stored; it never moves money.
+        There is no `Idempotency-Key`: every upload stores a new run.
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The UTC day to compare. It must be before today (UTC).
+          schema:
+            type: string
+            format: date
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              maxLength: 5242880
+              description: The bank's CSV file, at most 5 MiB (5,242,880 bytes).
+      responses:
+        '201':
+          description: The stored run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationRun'
+        '400':
+          description: |
+            `VALIDATION_FAILED` (missing or malformed `date`, or a day that is not over yet) or `BAD_BANK_FILE`
+            (the `detail` names the line).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: '`FILE_TOO_LARGE`: the file is over 5 MiB.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /reconciliations/{id}:
+    get:
+      tags: [Reconciliation]
+      operationId: getReconciliation
+      summary: Read a stored reconciliation run
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The run with all its mismatches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationRun'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '404':
+          description: '`RECONCILIATION_NOT_FOUND`.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /actuator/health:
+    get:
+      tags: [Operations]
+      operationId: health
+      summary: Health check
+      description: Spring Boot Actuator. It is the only actuator endpoint that is exposed, and it shows no details.
+      responses:
+        '200':
+          description: The application and its database are up.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The application is down, for example because the database is unreachable.
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      description: The id of the account, transfer, hold or reconciliation run in the path.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        Names this request. Repeating it with the same key and the same request returns the saved reply;
+        the same key with a different request is refused. Missing, empty or over 128 characters gives 400
+        `IDEMPOTENCY_KEY_REQUIRED`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+  headers:
+    IdempotentReplayed:
+      description: |
+        Present, with the value `true`, only when this reply was saved earlier under the same key. The body is equal
+        in content to the first reply but not byte-identical.
+      schema:
+        type: string
+        enum: ['true']
+  responses:
+    TransferCreated:
+      description: The transfer.
+      headers:
+        Idempotent-Replayed:
+          $ref: '#/components/headers/IdempotentReplayed'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Transfer'
+    ValidationFailed:
+      description: '`VALIDATION_FAILED`: bad JSON, a failed constraint, a bad UUID or a bad query parameter.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    MoneyBadRequest:
+      description: |
+        `VALIDATION_FAILED` (bad JSON, a failed constraint or a bad UUID) or `IDEMPOTENCY_KEY_REQUIRED`
+        (the `Idempotency-Key` header is missing, empty or over 128 characters).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    AccountNotFound:
+      description: '`ACCOUNT_NOT_FOUND`. The built-in external accounts are treated as not found.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    HoldNotActive:
+      description: '`HOLD_NOT_ACTIVE`: the hold was already captured or released.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: '`UNSUPPORTED_MEDIA_TYPE`: the body is not in the content type this operation consumes.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: |
+        `INTERNAL_ERROR`: a bug on the server. The body never contains details; they are only in the server log.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: |
+        `TEMPORARILY_UNAVAILABLE`: the database is not there right now. For a money request the outcome is unknown:
+        retry with the same `Idempotency-Key`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  x-error-codes:
+    VALIDATION_FAILED: 400
+    IDEMPOTENCY_KEY_REQUIRED: 400
+    BAD_BANK_FILE: 400
+    ACCOUNT_NOT_FOUND: 404
+    TRANSFER_NOT_FOUND: 404
+    HOLD_NOT_FOUND: 404
+    RECONCILIATION_NOT_FOUND: 404
+    NOT_FOUND: 404
+    METHOD_NOT_ALLOWED: 405
+    UNSUPPORTED_MEDIA_TYPE: 415
+    FILE_TOO_LARGE: 413
+    INSUFFICIENT_FUNDS: 422
+    CURRENCY_MISMATCH: 422
+    SAME_ACCOUNT: 422
+    NOT_REVERSIBLE: 422
+    IDEMPOTENCY_KEY_REUSED: 422
+    ALREADY_REVERSED: 409
+    HOLD_NOT_ACTIVE: 409
+    TEMPORARILY_UNAVAILABLE: 503
+    INTERNAL_ERROR: 500
+  schemas:
+    Currency:
+      type: string
+      enum: [CAD, USD]
+    Problem:
+      type: object
+      description: |
+        An RFC 9457 problem document. `code` is the machine-readable part; `detail` is for people and may change.
+
+        | code | status |
+        |---|---|
+        | `VALIDATION_FAILED`, `IDEMPOTENCY_KEY_REQUIRED`, `BAD_BANK_FILE` | 400 |
+        | `ACCOUNT_NOT_FOUND`, `TRANSFER_NOT_FOUND`, `HOLD_NOT_FOUND`, `RECONCILIATION_NOT_FOUND`, `NOT_FOUND` | 404 |
+        | `METHOD_NOT_ALLOWED` | 405 |
+        | `ALREADY_REVERSED`, `HOLD_NOT_ACTIVE` | 409 |
+        | `FILE_TOO_LARGE` | 413 |
+        | `UNSUPPORTED_MEDIA_TYPE` | 415 |
+        | `INSUFFICIENT_FUNDS`, `CURRENCY_MISMATCH`, `SAME_ACCOUNT`, `NOT_REVERSIBLE`, `IDEMPOTENCY_KEY_REUSED` | 422 |
+        | `INTERNAL_ERROR` | 500 |
+        | `TEMPORARILY_UNAVAILABLE` | 503 |
+        | `ERROR` | any other status raised by the web framework |
+      required: [status, title, code]
+      properties:
+        type:
+          type: string
+          description: Omitted; the problem type is the default `about:blank`.
+        title:
+          type: string
+          description: The HTTP reason phrase, for example `Not Found`.
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+          description: A sentence for people. Omitted on some framework errors, and always `Unexpected error` for `INTERNAL_ERROR`.
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - IDEMPOTENCY_KEY_REQUIRED
+            - BAD_BANK_FILE
+            - ACCOUNT_NOT_FOUND
+            - TRANSFER_NOT_FOUND
+            - HOLD_NOT_FOUND
+            - RECONCILIATION_NOT_FOUND
+            - NOT_FOUND
+            - METHOD_NOT_ALLOWED
+            - UNSUPPORTED_MEDIA_TYPE
+            - FILE_TOO_LARGE
+            - INSUFFICIENT_FUNDS
+            - CURRENCY_MISMATCH
+            - SAME_ACCOUNT
+            - NOT_REVERSIBLE
+            - IDEMPOTENCY_KEY_REUSED
+            - ALREADY_REVERSED
+            - HOLD_NOT_ACTIVE
+            - TEMPORARILY_UNAVAILABLE
+            - INTERNAL_ERROR
+            - ERROR
+    CreateAccountRequest:
+      type: object
+      required: [name, currency]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '^[^\u0000]*$'
+          description: Not blank (not only whitespace), and no NUL character.
+        currency:
+          $ref: '#/components/schemas/Currency'
+    AccountAmountRequest:
+      type: object
+      required: [accountId, amountMinor, currency]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000000000
+          description: Whole cents, 1 to 100,000,000,000. Decimals are rejected.
+        currency:
+          $ref: '#/components/schemas/Currency'
+    TwoAccountRequest:
+      type: object
+      required: [fromAccountId, toAccountId, amountMinor, currency]
+      properties:
+        fromAccountId:
+          type: string
+          format: uuid
+        toAccountId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000000000
+          description: Whole cents, 1 to 100,000,000,000. Decimals are rejected.
+        currency:
+          $ref: '#/components/schemas/Currency'
+    Account:
+      type: object
+      required: [id, name, currency, type, balanceMinor, heldMinor, availableMinor, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          $ref: '#/components/schemas/Currency'
+        type:
+          type: string
+          enum: [CUSTOMER, EXTERNAL]
+          description: Accounts you can read are always `CUSTOMER`.
+        balanceMinor:
+          type: integer
+          format: int64
+        heldMinor:
+          type: integer
+          format: int64
+          description: Money reserved by active holds.
+        availableMinor:
+          type: integer
+          format: int64
+          description: '`balanceMinor` minus `heldMinor`. Never negative for a customer account.'
+        createdAt:
+          type: string
+          format: date-time
+    Entry:
+      type: object
+      required: [id, transferId, accountId, amountMinor, balanceAfterMinor, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        transferId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          format: int64
+          description: Negative for the sender's line, positive for the receiver's.
+        balanceAfterMinor:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+    Transfer:
+      type: object
+      required: [id, kind, fromAccountId, toAccountId, amountMinor, currency, reversesTransferId, holdId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [DEPOSIT, WITHDRAWAL, TRANSFER, CAPTURE, REVERSAL]
+        fromAccountId:
+          type: string
+          format: uuid
+          description: For a deposit this is the built-in external account.
+        toAccountId:
+          type: string
+          format: uuid
+          description: For a withdrawal this is the built-in external account.
+        amountMinor:
+          type: integer
+          format: int64
+        currency:
+          $ref: '#/components/schemas/Currency'
+        reversesTransferId:
+          type: [string, 'null']
+          format: uuid
+          description: 'Set on a `REVERSAL`: the transfer it reverses.'
+        holdId:
+          type: [string, 'null']
+          format: uuid
+          description: 'Set on a `CAPTURE`: the hold it paid out.'
+        createdAt:
+          type: string
+          format: date-time
+    Hold:
+      type: object
+      required: [id, fromAccountId, toAccountId, amountMinor, currency, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromAccountId:
+          type: string
+          format: uuid
+        toAccountId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          format: int64
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          type: string
+          enum: [ACTIVE, CAPTURED, RELEASED]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    IntegrityReport:
+      type: object
+      required: [ok, checks]
+      properties:
+        ok:
+          type: boolean
+          description: True when no check found a violation.
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrityCheck'
+    IntegrityCheck:
+      type: object
+      required: [name, violations]
+      properties:
+        name:
+          type: string
+          enum:
+            - entries_sum_to_zero_per_currency
+            - entries_sum_to_zero_per_transfer
+            - balance_equals_sum_of_entries
+            - customer_available_not_negative
+            - held_equals_sum_of_active_holds
+        violations:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many rows break this rule.
+    ReconciliationRun:
+      type: object
+      required: [id, date, createdAt, ledgerRows, bankRows, matched, items]
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+          description: The UTC day that was compared.
+        createdAt:
+          type: string
+          format: date-time
+        ledgerRows:
+          type: integer
+          format: int32
+          description: Deposits and withdrawals the ledger made that day.
+        bankRows:
+          type: integer
+          format: int32
+          description: Data lines in the bank file.
+        matched:
+          type: integer
+          format: int32
+          description: References present once on each side with no differences.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReconciliationItem'
+    ReconciliationItem:
+      type: object
+      required: [type, reference, ledgerValue, bankValue, likelyCause]
+      properties:
+        type:
+          type: string
+          enum:
+            - MISSING_AT_BANK
+            - MISSING_IN_LEDGER
+            - AMOUNT_MISMATCH
+            - CURRENCY_MISMATCH
+            - KIND_MISMATCH
+            - DUPLICATE_AT_BANK
+        reference:
+          type: string
+          description: Our transfer id, as the bank wrote it.
+        ledgerValue:
+          type: [string, 'null']
+          description: 'What the ledger has, such as `DEPOSIT 500 CAD`; null when the ledger has nothing for this reference.'
+        bankValue:
+          type: [string, 'null']
+          description: What the bank file has, in the same form; null when the bank has nothing for this reference.
+        likelyCause:
+          type: string
+          description: A plain-English guess at why they differ.
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        groups:
+          type: array
+          items:
+            type: string
