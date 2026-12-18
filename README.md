@@ -142,10 +142,10 @@ yesterday's file checked daily at 06:00 UTC.
 python3 -m unittest discover -s crashtest
 ```
 
-Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `1b60ba7`). CI
+Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `dbe0db0`). CI
 fails the build if line coverage drops below 97% or branch coverage below 92%, and keeps the report as a download.
 
-89 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
+116 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
 threads sending the same payment at once. Another 26 tests cover the crash test's own checks.
 
 ## Limits
