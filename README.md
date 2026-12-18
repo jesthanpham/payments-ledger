@@ -115,7 +115,8 @@ python3 crashtest/crashtest.py --kills 20 --sabotage
 | Account balances matching the clients' own records | 22 of 22, to the cent |
 | Payments that went through but whose confirmation never arrived | 131, all resolved by retrying with the same key |
 
-A separate 20-crash `--sabotage` run failed as it should: it found 25 transfers no client knew about.
+A separate 20-crash `--sabotage` run (16 client threads, commit `ded5e3c`, [full report](docs/results/crashtest-20261218.json))
+failed as it should: it found 48 transfers no client knew about.
 
 ## Reconciliation
 
