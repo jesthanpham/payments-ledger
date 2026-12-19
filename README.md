@@ -142,10 +142,10 @@ yesterday's file checked daily at 06:00 UTC.
 python3 -m unittest discover -s crashtest
 ```
 
-Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `dbe0db0`). CI
+Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `00d7b53`). CI
 fails the build if line coverage drops below 97% or branch coverage below 92%, and keeps the report as a download.
 
-116 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
+118 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
 threads sending the same payment at once. Another 26 tests cover the crash test's own checks.
 
 ## Limits
@@ -155,6 +155,7 @@ threads sending the same payment at once. Another 26 tests cover the crash test'
 - All deposits in one currency lock the same "outside world" account, so they run one at a time.
 - There is no login, so it must not be exposed to the internet.
 - No currency conversion, fees or partial captures.
+- A deposit gets its `created_at` when its transaction starts, not when it commits. One that starts before midnight UTC and commits after a reconciliation of that day has run is reported as missing from that run, and matches when the day is reconciled again.
 
 The full design and the alternatives considered are in [docs/design.md](docs/design.md).
 
