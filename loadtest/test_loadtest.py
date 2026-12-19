@@ -240,5 +240,26 @@ class ArgumentTests(unittest.TestCase):
             lt.parse_args(["--workloads", "nope"])
 
 
+class IntegrityCheckTest(unittest.TestCase):
+    def check(self, *answers):
+        answers = list(answers)
+        return loadtest.check_integrity(lambda: answers.pop(0), tries=3, sleep=lambda s: None)
+
+    def test_no_answer_is_retried_and_recorded(self):
+        ok, _, attempts = self.check((None, None, "HTTP503"), (200, {"ok": True}, None))
+        self.assertTrue(ok)
+        self.assertEqual(["HTTP503", None], [a["reason"] for a in attempts])
+
+    def test_a_broken_rule_fails_at_once(self):
+        ok, _, attempts = self.check((200, {"ok": False}, None), (200, {"ok": True}, None))
+        self.assertFalse(ok)
+        self.assertEqual(1, len(attempts))
+
+    def test_never_answering_fails(self):
+        ok, _, attempts = self.check(*[(None, None, "timeout")] * 3)
+        self.assertFalse(ok)
+        self.assertEqual(3, len(attempts))
+
+
 if __name__ == "__main__":
     unittest.main()

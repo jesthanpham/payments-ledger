@@ -184,7 +184,7 @@ Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `00
 fails the build if line coverage drops below 97% or branch coverage below 92%, and keeps the report as a download.
 
 118 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
-threads sending the same payment at once. Another 26 tests cover the crash test's own checks and 32 the load test's arithmetic.
+threads sending the same payment at once. Another 26 tests cover the crash test's own checks and 35 the load test's arithmetic.
 
 ## Limits
 

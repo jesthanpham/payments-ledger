@@ -422,9 +422,25 @@ def fund_accounts(port, ids, run_id):
             raise InfraError("could not fund account %s: %s %s" % (acc, status, body))
 
 
-def integrity_ok(port):
-    status, body = api(port, "GET", "/integrity")
-    return status == 200 and isinstance(body, dict) and body.get("ok") is True, body
+def check_integrity(call, tries=8, pause=5, sleep=time.sleep, clock=time.time):
+    """Asks for /integrity until it answers. call() returns (status, body, failure reason).
+    No answer or a 503 is retried, and every attempt goes in the report: on a big ledger straight after heavy writes
+    a check can run into the app's 10 second database timeout. An answer that is not ok is final."""
+    attempts = []
+    for i in range(tries):
+        start = clock()
+        status, body, reason = call()
+        attempts.append({"status": status, "reason": reason, "seconds": round(clock() - start, 2)})
+        if status is not None:
+            return status == 200 and isinstance(body, dict) and body.get("ok") is True, body, attempts
+        if i < tries - 1:
+            sleep(pause)
+    return False, "no answer in %d attempts" % tries, attempts
+
+
+def integrity_call(port):
+    status, body, _, reason = crashtest.http_call(port, "GET", "/integrity", None, None, timeout=60)
+    return status, body, reason
 
 
 def machine_info():
@@ -555,14 +571,15 @@ def execute(args, stack, log):
                 log("%s: %s req/s, p50 %s ms, p99 %s ms, %d errors, client busy %s" % (
                     name, r["throughput_rps"], r["latency_ms"]["p50"], r["latency_ms"]["p99"], r["errors"],
                     max(busy) if busy else "n/a"))
-    ok, body = integrity_ok(stack.app_port)
+    ok, body, integrity_attempts = check_integrity(lambda: integrity_call(stack.app_port))
+    log("integrity: ok=%s after %d attempt(s): %s" % (ok, len(integrity_attempts), integrity_attempts))
     if not ok:
         failures.append("GET /integrity is not ok: %s" % body)
     outcome = "PASS" if not failures else "FAIL"
     report = {"outcome": outcome, "failures": failures, "configuration": config, "machine": machine,
               "versions": dict(versions, python=platform.python_version()),
               "git": git_state(), "started_utc": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "integrity_ok": ok, "results": results,
+              "integrity_ok": ok, "integrity_attempts": integrity_attempts, "results": results,
               "notes": ["Clients and server share one machine, so they compete for CPU.",
                         "possibly_client_bound is true when a client process used 80% or more of one core while timed."]}
     path = args.out or os.path.join(ROOT, "docs", "results", "loadtest-%s.json" % started.strftime("%Y%m%d"))
