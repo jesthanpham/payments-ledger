@@ -12,19 +12,30 @@ Run it yourself with `./demo/demo.sh` (needs Docker and Python 3).*
 
 It is a simulation: no real money, cards or bank connections.
 
-## Why it's interesting
+## The problem
 
-Moving money is two writes: take it from one account, add it to another. If the server dies between them, money
-disappears. If the reply is lost and the client tries again, money can move twice. This project handles both.
+Sam sends Mia $5. That is two writes: take $5 from Sam, add $5 to Mia. Two things can go wrong:
 
-| Problem | What stops it |
+- **The server dies between the writes.** Sam's $5 is gone and Mia never gets it.
+- **The payment works, but the reply is lost.** Sam's app can't tell, so it tries again, and Mia is paid twice.
+
+The fix for both is to save everything in **one database transaction**: the money, the history and a unique ID for the
+request. After a crash, either all of it is there or none of it is, so trying again with the same ID is always safe.
+
+## The techniques
+
+| Technique | What it stops |
 |---|---|
-| Crash halfway through a transfer | Both sides are written in one database transaction: all or nothing |
-| Client retries after a lost reply | An idempotency key, saved in the **same** transaction as the money |
-| Two requests spend the same money | Account rows are locked before the balance is checked |
-| A→B and B→A at once block each other forever | Locks are always taken in the same order |
-| A bug writes half a transfer | Postgres itself refuses to commit entries that don't sum to zero |
-| Someone edits history | Triggers reject any update or delete of ledger rows |
+| **Atomic transaction** | A crash leaving a payment half done |
+| **Idempotency key** (the unique ID), saved in the same transaction as the money | A retry paying twice |
+| **Row locks**, taken before the balance is checked | Two requests spending the same $5 |
+| **Lock ordering**, always by account ID | A→B and B→A waiting for each other forever (deadlock) |
+| **Double-entry bookkeeping**, checked by Postgres at commit | A bug writing half a transfer: every minus needs a matching plus |
+| **Append-only history**, enforced by triggers | Anyone editing the past: mistakes are undone with a new, opposite transfer |
+| **Fault injection** | Taking all of the above on trust: a script kills the system and checks every cent |
+
+The lock and the key do different jobs. The lock makes requests *wait their turn*. The key *remembers* that a request
+was already done.
 
 ## How one transfer works
 
@@ -43,6 +54,25 @@ sequenceDiagram
   A->>C: 201 Created
   Note over C,A: Reply lost? Retry with abc and get the saved reply
 ```
+
+## Questions people ask
+
+**Doesn't TCP already make sure the message arrives?**
+The app already runs on TCP. TCP resends lost packets, but it can't say whether the payment *happened*. If the server saves
+the payment and dies before replying, a retry is a brand new request to TCP. Only the idempotency key shows it's a repeat.
+
+**Why not just use a mutex in the code?**
+An ordinary mutex lives in one program's memory. It disappears in a crash, can't undo half a payment, and a second copy of
+the app wouldn't see it. These locks are on rows in Postgres, so every copy of the app waits for them, and a crash undoes
+the unfinished work.
+
+**Why save the key in the same transaction as the money?**
+Saved before, a crash could mark a payment done that never happened. Saved after, a crash could let a retry pay
+again. Saved together, there is no gap.
+
+**Would it be faster in C?**
+For deposits, the limit is a lock, not the language. In the [load test](#load-test), deposits ran about six times slower than
+transfers because they all wait for the same database row. The fix for that is splitting the row, not changing language.
 
 ## Try it
 
@@ -125,33 +155,8 @@ failed as it should: it found 48 transfers no client knew about.
 
 ## Load test
 
-Needs Docker and Python 3.9+. It builds the app, starts it with Postgres in its own Compose project
-(`ledger-loadtest`) on free ports, and removes the containers, volume and image afterwards.
-
-```bash
-python3 loadtest/loadtest.py --concurrency 32 --duration 60 --warmup 15
-```
-
-Each workload runs for a fixed time after a warm-up that is thrown away, with keep-alive connections:
-
-- `transfers`: transfers between many different account pairs. Each client owns its own accounts, so no two clients
-  touch the same rows.
-- `deposits`: every deposit updates the one "outside world" account row, so they queue on it (see Limits below).
-- `mix`: transfers, where 30% of the requests (`--repeat-share`) repeat an earlier `Idempotency-Key`. A repeat must
-  come back with the stored reply and `Idempotent-Replayed: true`.
-
-For each workload it reports requests per second, new writes per second, p50, p95 and p99 latency (from sending a
-request to reading the whole reply) and error counts. Requests per second counts every answered request, so in `mix`
-it includes the replays; new writes per second counts only the first time a key is accepted. The percentiles pool all
-requests, replays included.
-
-This is a closed-loop test: a fixed number of clients, each sending its next request when the previous reply arrives.
-It measures latency at that concurrency. It does not correct for coordinated omission, so a stall delays the requests
-behind it instead of being counted against them, and the tail is understated compared with a fixed arrival rate.
-The result is "throughput and latency at N concurrent clients on this machine", not a capacity figure.
-
-Result on 19 December 2026 (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
-workload, commit `1a8f0ee`, [full report](docs/results/loadtest-20261219.json)):
+32 clients, 30 seconds per workload, with the clients, app and Postgres all on one Apple M4 laptop
+([full report](docs/results/loadtest-20261219.json)):
 
 | Workload | Requests/s | New writes/s | p50 | p95 | p99 | Errors |
 |---|---|---|---|---|---|---|
@@ -159,23 +164,18 @@ workload, commit `1a8f0ee`, [full report](docs/results/loadtest-20261219.json)):
 | `deposits` | 1,080 | 1,080 | 22.6 ms | 69.7 ms | 114.6 ms | 0 |
 | `mix` | 7,056 | 4,942 | 4.2 ms | 8.4 ms | 13.5 ms | 0 |
 
-Deposits are about six times slower than transfers because they all wait for the same row. Figures move with whatever else the
-laptop is doing: two longer runs the same night gave 4,586 and 4,967 transfers per second, and one of them 742 deposits.
+`deposits` is slow because every deposit updates the same "outside world" account row. `mix` is transfers where 30% of
+requests repeat an earlier key. Two longer runs the same night were slower, at 4,586 and 4,967 transfers per second, so read these as
+results from one laptop, not a capacity figure.
 
-In both of those runs, which stored roughly 0.7 and 1 million transfers, the first `GET /integrity` straight after the load got no
-answer. In the one that was kept for a closer look, it answered minutes later in 3 to 6 seconds with no violations, and the same
-checks run directly in SQL found none either. The likely cause is the app's 10 second limit on a database call, but that was
-not confirmed. The script now asks again when it gets no answer, and records every attempt.
+After two longer runs, the first `GET /integrity` got no answer. The likely cause is a 10 second database limit, but that was not
+confirmed. In the run that was looked at more closely, it answered minutes later with no violations.
 
-After each run it checks that the number of transfers in the ledger equals the number
-of distinct requests answered with success (a run in which nothing succeeded fails), and at the end that `GET /integrity` is ok. The run exits with 1 if any
-check fails. It writes a JSON report (settings, machine, versions, git commit, results) to `docs/results/` and prints a
-markdown table. Use `--out` to write the report elsewhere.
+```bash
+python3 loadtest/loadtest.py --concurrency 32 --duration 60 --warmup 15
+```
 
-The clients run in several processes (`--processes`), because one Python process cannot drive a fast server. The
-report shows how much of one core each client process used while a run was timed. If one used 80% or more, the report
-says the client may be the limit and the figures understate the server. The clients and the server share the machine,
-so run it with nothing else heavy going on. `--workloads transfers,mix` runs a subset.
+How it measures, and what the numbers leave out: [docs/load-test.md](docs/load-test.md).
 
 ## Reconciliation
 
