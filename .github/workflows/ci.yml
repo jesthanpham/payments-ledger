@@ -33,3 +33,5 @@ jobs:
           retention-days: 7
       - name: Crash test checks (unit tests only, no kills)
         run: python3 -m unittest discover -s crashtest
+      - name: Load test arithmetic (unit tests only, the load itself is not run in CI)
+        run: python3 -m unittest discover -s loadtest

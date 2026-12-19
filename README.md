@@ -123,6 +123,34 @@ fail with "sabotage caught" ([workflow](.github/workflows/crash-smoke.yml)).
 A separate 20-crash `--sabotage` run (16 client threads, commit `ded5e3c`, [full report](docs/results/crashtest-20261218.json))
 failed as it should: it found 48 transfers no client knew about.
 
+## Load test
+
+Needs Docker and Python 3.9+. It builds the app, starts it with Postgres in its own Compose project
+(`nightly-payments-ledger`) on free ports, and removes the containers, volume and image afterwards.
+
+```bash
+python3 loadtest/loadtest.py --concurrency 32 --duration 60 --warmup 15
+```
+
+Each workload runs for a fixed time after a warm-up that is thrown away, with keep-alive connections:
+
+- `transfers`: transfers between many different account pairs. Each client owns its own accounts, so no two clients
+  touch the same rows.
+- `deposits`: every deposit updates the one "outside world" account row, so they queue on it (see Limits below).
+- `mix`: transfers, where 30% of the requests (`--repeat-share`) repeat an earlier `Idempotency-Key`. A repeat must
+  come back with the stored reply and `Idempotent-Replayed: true`.
+
+For each workload it reports requests per second, p50, p95 and p99 latency (from sending a request to reading the
+whole reply) and error counts. After each run it checks that the number of transfers in the ledger equals the number
+of distinct requests answered with success, and at the end that `GET /integrity` is ok. The run exits with 1 if any
+check fails. It writes a JSON report (settings, machine, versions, git commit, results) to `docs/results/` and prints a
+markdown table. Use `--out` to write the report elsewhere.
+
+The clients run in several processes (`--processes`), because one Python process cannot drive a fast server. The
+report shows how much of one core each client process used while a run was timed. If one used 80% or more, the report
+says the client may be the limit and the figures understate the server. The clients and the server share the machine,
+so run it with nothing else heavy going on. `--workloads transfers,mix` runs a subset.
+
 ## Reconciliation
 
 Banks compare their own records with a partner's every day. Upload a bank file for a past day, and the app reports
@@ -140,13 +168,14 @@ yesterday's file checked daily at 06:00 UTC.
 ```bash
 ./mvnw verify
 python3 -m unittest discover -s crashtest
+python3 -m unittest discover -s loadtest
 ```
 
 Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `00d7b53`). CI
 fails the build if line coverage drops below 97% or branch coverage below 92%, and keeps the report as a download.
 
 118 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
-threads sending the same payment at once. Another 26 tests cover the crash test's own checks.
+threads sending the same payment at once. Another 26 tests cover the crash test's own checks and 25 the load test's arithmetic.
 
 ## Limits
 
