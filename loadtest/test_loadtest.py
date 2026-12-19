@@ -182,11 +182,22 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(r["latency_ms_fresh"]["count"], 4)
         self.assertEqual(r["repeats_sent"], 1)
 
+    def test_new_writes_per_second_leaves_out_replays(self):
+        r = self.build("mix")  # 5 requests answered, 4 of them new, in 2.5 s
+        self.assertEqual(r["throughput_rps"], 2.0)
+        self.assertEqual(r["new_success_rps"], 1.6)
+
+    def test_table_says_it_is_a_closed_loop_and_shows_new_writes(self):
+        table = lt.markdown_table([self.build("mix")], self.CONFIG)
+        self.assertIn("New writes/s", table.splitlines()[0])
+        self.assertIn("Closed loop", table)
+        self.assertIn("replay", table)
+
     def test_markdown_table_has_a_row_per_workload(self):
         table = lt.markdown_table([self.build("transfers"), self.build("mix")], self.CONFIG)
         lines = table.splitlines()
         self.assertTrue(lines[0].startswith("| Workload"))
-        self.assertTrue(lines[2].startswith("| transfers | 2.0 |"))
+        self.assertTrue(lines[2].startswith("| transfers | 2.0 | 1.6 |"))
         self.assertTrue(lines[3].startswith("| mix |"))
         self.assertIn("8 concurrent clients, 30 s per workload after a 10 s warm-up.", table)
 

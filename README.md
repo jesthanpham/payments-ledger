@@ -140,9 +140,18 @@ Each workload runs for a fixed time after a warm-up that is thrown away, with ke
 - `mix`: transfers, where 30% of the requests (`--repeat-share`) repeat an earlier `Idempotency-Key`. A repeat must
   come back with the stored reply and `Idempotent-Replayed: true`.
 
-For each workload it reports requests per second, p50, p95 and p99 latency (from sending a request to reading the
-whole reply) and error counts. After each run it checks that the number of transfers in the ledger equals the number
-of distinct requests answered with success, and at the end that `GET /integrity` is ok. The run exits with 1 if any
+For each workload it reports requests per second, new writes per second, p50, p95 and p99 latency (from sending a
+request to reading the whole reply) and error counts. Requests per second counts every answered request, so in `mix`
+it includes the replays; new writes per second counts only the first time a key is accepted. The percentiles pool all
+requests, replays included.
+
+This is a closed-loop test: a fixed number of clients, each sending its next request when the previous reply arrives.
+It measures latency at that concurrency. It does not correct for coordinated omission, so a stall delays the requests
+behind it instead of being counted against them, and the tail is understated compared with a fixed arrival rate.
+The result is "throughput and latency at N concurrent clients on this machine", not a capacity figure.
+
+After each run it checks that the number of transfers in the ledger equals the number
+of distinct requests answered with success (a run in which nothing succeeded fails), and at the end that `GET /integrity` is ok. The run exits with 1 if any
 check fails. It writes a JSON report (settings, machine, versions, git commit, results) to `docs/results/` and prints a
 markdown table. Use `--out` to write the report elsewhere.
 
@@ -184,7 +193,7 @@ threads sending the same payment at once. Another 26 tests cover the crash test'
 - All deposits in one currency lock the same "outside world" account, so they run one at a time.
 - There is no login, so it must not be exposed to the internet.
 - No currency conversion, fees or partial captures.
-- A deposit gets its `created_at` when its transaction starts, not when it commits. One that starts before midnight UTC and commits after a reconciliation of that day has run is reported as missing from that run, and matches when the day is reconciled again.
+- A deposit or withdrawal gets its `created_at` when its transaction starts, not when it commits. One that starts before midnight UTC and commits after a reconciliation of that day has run is reported as missing from that run, and matches when the day is reconciled again.
 
 The full design and the alternatives considered are in [docs/design.md](docs/design.md).
 

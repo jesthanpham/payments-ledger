@@ -14,6 +14,10 @@ What it does, in plain words:
   5. Writes a JSON report (configuration, machine, versions, git commit, results) and prints a
      markdown table.
 
+This is a closed-loop test: a fixed number of clients, each sending its next request when the previous reply
+arrives. It measures latency at that concurrency; it does not correct for coordinated omission (a slow reply delays
+the requests that would have followed it, so the tail is understated compared with a fixed arrival rate).
+
 The clients run in several processes, because one Python process cannot drive a fast server. Each
 process reports how much of one core it used while the run was timed. If one is close to a full core
 the report says the client may be the limit, and the numbers are then a floor for the server, not a
@@ -162,6 +166,7 @@ def phase_result(name, merged, cpu_busy_fractions, config, db_delta, count_ok, c
         "errors": requests - ok,
         "throughput_rps": throughput(requests, window),
         "success_rps": throughput(ok, window),
+        "new_success_rps": throughput(merged["distinct_success_keys"], window),  # replays left out
         "latency_ms": summarize_latencies(all_lat),
         "distinct_successful_requests": merged["distinct_success_keys"],
         "transfers_stored_during_run": db_delta,
@@ -181,16 +186,22 @@ def phase_result(name, merged, cpu_busy_fractions, config, db_delta, count_ok, c
 
 def markdown_table(results, config):
     """A table ready to paste into the README."""
-    lines = ["| Workload | Requests/s | p50 ms | p95 ms | p99 ms | Errors | Client busy (max) |",
-             "|---|---|---|---|---|---|---|"]
+    lines = ["| Workload | Requests/s | New writes/s | p50 ms | p95 ms | p99 ms | Errors | Client busy (max) |",
+             "|---|---|---|---|---|---|---|---|"]
     for r in results:
         lat = r["latency_ms"]
-        lines.append("| %s | %s | %s | %s | %s | %d | %s |" % (
-            r["workload"], r["throughput_rps"], lat["p50"], lat["p95"], lat["p99"], r["errors"],
+        lines.append("| %s | %s | %s | %s | %s | %s | %d | %s |" % (
+            r["workload"], r["throughput_rps"], r["new_success_rps"], lat["p50"], lat["p95"], lat["p99"], r["errors"],
             "%.0f%%" % (100 * r["client"]["cpu_busy_max"]) if r["client"]["cpu_busy_max"] is not None else "n/a"))
     lines.append("")
     lines.append("%d concurrent clients, %d s per workload after a %d s warm-up." % (
         config["concurrency"], config["duration"], config["warmup"]))
+    lines.append("")
+    lines.append("Closed loop: each client sends its next request when the previous reply arrives, so latencies are "
+                 "for this concurrency, not for a fixed arrival rate, and a stall delays the requests behind it "
+                 "instead of being counted against them. Requests/s counts every answered request, including "
+                 "replays of an earlier Idempotency-Key; New writes/s counts only the first time a key is "
+                 "accepted. Percentiles pool all requests, replays included. One machine runs clients and server.")
     return "\n".join(lines)
 
 
