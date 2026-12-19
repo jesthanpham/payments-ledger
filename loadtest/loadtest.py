@@ -134,6 +134,9 @@ def check_transfer_count(before, after, distinct_success, unknown):
     """Transfers stored during a run must equal the distinct requests answered with success. A request
     with no answer (or a 5xx) may or may not have been stored, so it widens the upper bound only."""
     delta = after - before
+    if distinct_success == 0:
+        # 0 stored and 0 successful is "equal" but proves nothing (every request may have been rejected)
+        return False, "no request succeeded (%d transfers stored), so the count check proves nothing" % delta
     ok = distinct_success <= delta <= distinct_success + unknown
     detail = "%d transfers stored, %d distinct successful requests" % (delta, distinct_success)
     if unknown:

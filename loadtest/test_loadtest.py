@@ -140,6 +140,17 @@ class TransferCountTests(unittest.TestCase):
         self.assertFalse(lt.check_transfer_count(0, 49, 50, 2)[0])
 
 
+class VacuousCheckTests(unittest.TestCase):
+    def test_zero_successes_cannot_pass(self):
+        # Every request rejected and nothing stored is 0 == 0, which must not count as a pass.
+        ok, detail = lt.check_transfer_count(10, 10, 0, 0)
+        self.assertFalse(ok)
+        self.assertIn("no request succeeded", detail)
+
+    def test_zero_successes_with_unknown_outcomes_cannot_pass(self):
+        self.assertFalse(lt.check_transfer_count(10, 12, 0, 5)[0])
+
+
 class ReportTests(unittest.TestCase):
     CONFIG = {"concurrency": 8, "duration": 30, "warmup": 10}
 
