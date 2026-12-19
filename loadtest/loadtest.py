@@ -49,7 +49,7 @@ sys.path.insert(0, os.path.join(ROOT, "crashtest"))
 import crashtest  # noqa: E402  reused: the docker compose handling, InfraError and ports_free
 
 InfraError = crashtest.InfraError
-DEFAULT_PROJECT = "nightly-payments-ledger"
+DEFAULT_PROJECT = "ledger-loadtest"
 EXTERNAL_CAD = crashtest.EXTERNAL["CAD"]
 FUND_AMOUNT = 1_000_000_000      # cents given to every account, far more than a run can move
 CLIENT_BOUND_THRESHOLD = 0.8     # a client process busy for this share of one core is probably the limit
