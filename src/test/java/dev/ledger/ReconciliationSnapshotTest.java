@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,7 +95,9 @@ class ReconciliationSnapshotTest extends IntegrationTest {
      */
     @Test
     void aDepositStartedOnDayDButCommittedAfterTheRunIsMissingFromThatRun() throws Exception {
-        LocalDate day = Instant.now().atZone(ZoneOffset.UTC).toLocalDate();
+        // The day is taken from the database's own clock inside the slow transaction, because that is the clock the
+        // created_at default uses. Reading the JVM clock first would break if the run crossed 00:00 UTC in between.
+        AtomicReference<LocalDate> dayRef = new AtomicReference<>();
         UUID account = api.fundedAccount(10_000);
         UUID deposit = UUID.randomUUID();
         CountDownLatch started = new CountDownLatch(1);
@@ -103,7 +106,9 @@ class ReconciliationSnapshotTest extends IntegrationTest {
         // created_at is left to the column default, so it is the time this transaction starts.
         CompletableFuture<Void> slow = CompletableFuture.runAsync(() -> new TransactionTemplate(txManager)
                 .executeWithoutResult(status -> {
-                    db.sql("SELECT now()").query(Object.class).single(); // makes sure the transaction has started
+                    // now() is the transaction's start time, so this is the day the deposit will be stamped with
+                    dayRef.set(LocalDate.parse(
+                            db.sql("SELECT (now() AT TIME ZONE 'UTC')::date::text").query(String.class).single()));
                     started.countDown();
                     await(commitNow);
                     db.sql("INSERT INTO transfers (id, kind, from_account_id, to_account_id, amount_minor, currency) VALUES (?, 'DEPOSIT', ?, ?, 300, 'CAD')")
@@ -112,6 +117,7 @@ class ReconciliationSnapshotTest extends IntegrationTest {
                     insertEntry(deposit, account, 300);
                 }));
         assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+        LocalDate day = dayRef.get();
 
         Res first;
         Res second;
