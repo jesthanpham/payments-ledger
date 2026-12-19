@@ -210,6 +210,31 @@ class ArgumentTests(unittest.TestCase):
         self.assertLessEqual(a.processes, 4)
         self.assertIsNotNone(a.seed)
 
+    def test_project_guard_refuses_a_project_that_already_has_containers(self):
+        class Fake(lt.LoadStack):
+            def _run(self, cmd, **kw):
+                return "abc123\n"
+        with self.assertRaises(lt.InfraError):
+            Fake("someone-elses", 1, 2).claim_project()
+
+    def test_project_guard_accepts_an_empty_project(self):
+        class Fake(lt.LoadStack):
+            def _run(self, cmd, **kw):
+                return ""
+        stack = Fake("mine", 1, 2)
+        stack.claim_project()
+        self.assertTrue(stack.owned)
+
+    def test_down_does_nothing_for_a_project_it_did_not_claim(self):
+        calls = []
+
+        class Fake(lt.LoadStack):
+            def _run(self, cmd, **kw):
+                calls.append(cmd)
+                return ""
+        Fake("someone-elses", 1, 2).down()
+        self.assertEqual(calls, [])
+
     def test_rejects_unknown_workload(self):
         with self.assertRaises(SystemExit):
             lt.parse_args(["--workloads", "nope"])

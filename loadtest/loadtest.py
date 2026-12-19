@@ -329,14 +329,20 @@ def run_clients(port, workload, slices, key_prefix, repeat_share, seed, duration
         i += count
     results = []
     deadline = end_at + REQUEST_TIMEOUT + 30
-    for _ in procs:
-        remaining = deadline - time.time()
-        try:
-            results.append(queue.get(timeout=max(remaining, 1)))
-        except Exception:
-            raise InfraError("a client process returned nothing")
-    for p in procs:
-        p.join(timeout=30)
+    try:
+        for _ in procs:
+            remaining = deadline - time.time()
+            try:
+                results.append(queue.get(timeout=max(remaining, 1)))
+            except Exception:
+                raise InfraError("a client process returned nothing")
+        for p in procs:
+            p.join(timeout=30)
+    finally:
+        for p in procs:  # on Ctrl-C, SIGTERM or failure, leave no client running against a stack about to go
+            if p.is_alive():
+                p.terminate()
+                p.join(timeout=5)
     busy = [cpu_busy(r["cpu_seconds"], r["wall_seconds"]) for r in results]
     return merge_results(results), busy
 
@@ -351,11 +357,21 @@ class LoadStack(crashtest.Stack):
     def __init__(self, project, app_port, db_port):
         super().__init__(app_port, db_port)
         self.project = project
+        self.owned = False  # set once we know the project was empty, so down() never touches anyone else's
+
+    def claim_project(self):
+        """Refuses a Compose project that already has containers (running or stopped): they are not ours."""
+        if self.compose("ps", "-aq"):
+            raise InfraError("Compose project %r already has containers; pick another --project, or remove them "
+                             "(docker compose -p %s down -v)" % (self.project, self.project))
+        self.owned = True
 
     def compose(self, *args, **kw):
         return self._run(["docker", "compose", "-p", self.project, "-f", crashtest.COMPOSE_FILE] + list(args), **kw)
 
     def down(self):
+        if not self.owned:
+            return
         # -v removes the database volume and --rmi local the image this project built; nothing else is touched
         self.compose("down", "-v", "--remove-orphans", "--rmi", "local", timeout=300, check=False)
 
@@ -496,6 +512,7 @@ def execute(args, stack, log):
     started = datetime.datetime.now(datetime.timezone.utc)
     run_id = "%08x" % random.Random(args.seed).getrandbits(32)
     machine = machine_info()
+    stack.claim_project()
     log("building and starting project %s (app :%d, db :%d)" % (stack.project, stack.app_port, stack.db_port))
     stack.up()
     wait_until_ready(stack.app_port, 120, log)
