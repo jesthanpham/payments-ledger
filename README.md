@@ -150,6 +150,23 @@ It measures latency at that concurrency. It does not correct for coordinated omi
 behind it instead of being counted against them, and the tail is understated compared with a fixed arrival rate.
 The result is "throughput and latency at N concurrent clients on this machine", not a capacity figure.
 
+Result on 19 December 2026 (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
+workload, commit `1a8f0ee`, [full report](docs/results/loadtest-20261219.json)):
+
+| Workload | Requests/s | New writes/s | p50 | p95 | p99 | Errors |
+|---|---|---|---|---|---|---|
+| `transfers` | 6,446 | 6,446 | 4.5 ms | 7.6 ms | 12.3 ms | 0 |
+| `deposits` | 1,080 | 1,080 | 22.6 ms | 69.7 ms | 114.6 ms | 0 |
+| `mix` | 7,056 | 4,942 | 4.2 ms | 8.4 ms | 13.5 ms | 0 |
+
+Deposits are about six times slower than transfers because they all wait for the same row. Figures move with whatever else the
+laptop is doing: two longer runs the same night gave 4,586 and 4,967 transfers per second, and one of them 742 deposits.
+
+In both of those runs, which stored roughly 0.7 and 1 million transfers, the first `GET /integrity` straight after the load got no
+answer. In the one that was kept for a closer look, it answered minutes later in 3 to 6 seconds with no violations, and the same
+checks run directly in SQL found none either. The likely cause is the app's 10 second limit on a database call, but that was
+not confirmed. The script now asks again when it gets no answer, and records every attempt.
+
 After each run it checks that the number of transfers in the ledger equals the number
 of distinct requests answered with success (a run in which nothing succeeded fails), and at the end that `GET /integrity` is ok. The run exits with 1 if any
 check fails. It writes a JSON report (settings, machine, versions, git commit, results) to `docs/results/` and prints a

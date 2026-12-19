@@ -243,7 +243,7 @@ class ArgumentTests(unittest.TestCase):
 class IntegrityCheckTest(unittest.TestCase):
     def check(self, *answers):
         answers = list(answers)
-        return loadtest.check_integrity(lambda: answers.pop(0), tries=3, sleep=lambda s: None)
+        return lt.check_integrity(lambda: answers.pop(0), tries=3, sleep=lambda s: None)
 
     def test_no_answer_is_retried_and_recorded(self):
         ok, _, attempts = self.check((None, None, "HTTP503"), (200, {"ok": True}, None))
