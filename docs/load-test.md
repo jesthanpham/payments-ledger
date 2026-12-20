@@ -29,7 +29,7 @@ The result is "throughput and latency at N concurrent clients on this machine", 
 
 ## Result
 
-Result on 19 December 2026 (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
+Run on 19 December 2026 (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
 workload, commit `1a8f0ee`, [full report](results/loadtest-20261219.json)):
 
 | Workload | Requests/s | New writes/s | p50 | p95 | p99 | Errors |

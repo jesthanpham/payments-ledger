@@ -2,11 +2,11 @@
 
 ## Why
 A small bank backend that moves (simulated) money and can prove it never loses or duplicates a cent, even when the
-app or the database is killed mid-transfer. The proof matters more than the feature list.
+app or the database is killed mid-transfer.
 
-**Goals:** correct under crashes, retries and concurrency; a repeatable crash test with measured results; small enough
+Goals: correct under crashes, retries and concurrency; a repeatable crash test with measured results; small enough
 for one person to explain every line.
-**Non-goals:** real money, card networks, login/auth, currency conversion, a UI, horizontal scaling, surviving disk loss.
+Non-goals: real money, card networks, login/auth, currency conversion, a UI, horizontal scaling, surviving disk loss.
 
 ## Approaches considered
 - **Plain SQL through Spring `JdbcClient` (chosen).** Locks and transactions are visible in the code.
@@ -17,7 +17,7 @@ for one person to explain every line.
 Java 25, Spring Boot 4.2, PostgreSQL 17, Flyway, Docker Compose, JUnit + Testcontainers, GitHub Actions.
 The crash test is a Python 3.9+ standard-library script, because it must live outside the process it kills.
 
-## Rules that must never break (invariants)
+## Invariants
 1. All entries sum to zero per currency, and per transfer.
 2. An account's `balance_minor` equals the sum of its entries.
 3. A customer account's available money (`balance_minor - held_minor`) is never below zero.
@@ -123,7 +123,7 @@ DEFERRED constraint trigger rejects, at commit, any transfer whose entries are n
 1. `INSERT` the idempotency key `ON CONFLICT DO NOTHING`. A concurrent duplicate blocks here until the first finishes.
 2. If nothing was inserted, the key already committed: same request hash returns the stored status and body (equal in content, not byte-identical, because `jsonb` reorders fields) with header
    `Idempotent-Replayed: true`; a different hash returns 422 `IDEMPOTENCY_KEY_REUSED`.
-3. Lock the hold or original transfer row if there is one, then lock both account rows `FOR UPDATE` **in id order**,
+3. Lock the hold or original transfer row if there is one, then lock both account rows `FOR UPDATE` in id order,
    so two opposite transfers cannot deadlock.
 4. Check rules (currency, available money, hold state).
 5. Insert the transfer and its two entries, update both balances.
@@ -175,6 +175,6 @@ invariants 1-4; every confirmed transfer exists exactly once with the right amou
 no unexplained transfer exists; total customer money equals deposits minus withdrawals.
 It also records how many requests were in flight at each kill, so "killed mid-transfer" is measured, not assumed.
 It prints a summary, writes `out/crashtest-<seed>.json`, and exits non-zero on any violation.
-**Limit to state honestly:** SIGKILL tests process crashes, not power cuts or failed disks.
+Limit: SIGKILL tests process crashes, not power cuts or failed disks.
 The test must be shown able to fail: `--sabotage` makes the script's clients retry with a *new* key each time, as a client
 without idempotency would. That double-pays, and the checks must catch it. The app itself has no broken mode.

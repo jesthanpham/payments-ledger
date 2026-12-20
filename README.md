@@ -1,41 +1,33 @@
 # Crash-Safe Payments Ledger
 
-A small bank backend that moves simulated money, and a test that keeps killing it to prove no cent is lost or
+A small bank backend that moves simulated money, plus a test that keeps killing it to check that no cent is lost or
 paid twice.
 
-> **Crash test result:** 200 forced crashes during live traffic, 256,959 transfers, **0 lost and 0 duplicated**.
+Crash test result: 200 forced crashes during live traffic, 256,959 transfers, 0 lost and 0 duplicated.
 
 ![Demo: the database is killed halfway through a $5 payment. After a restart no money is missing, and retrying pays Mia exactly once.](docs/img/demo.gif)
 
-*Output from a real run, with the waiting cut. The payment is frozen on purpose so the crash lands at the worst moment.
-Run it yourself with `./demo/demo.sh` (needs Docker and Python 3).*
+Output from a real run, with the waiting cut. The payment is frozen on purpose so the crash lands at the worst moment.
+Run it yourself with `./demo/demo.sh` (needs Docker and Python 3).
 
 It is a simulation: no real money, cards or bank connections.
 
 ## The problem
 
-Sam sends Mia $5. That is two writes: take $5 from Sam, add $5 to Mia. Two things can go wrong:
+Sam sends Mia $5. That is two writes: take $5 from Sam, add $5 to Mia. Two things can go wrong. The server can die
+between the writes, so Sam's $5 is gone and Mia never gets it. Or the payment works but the reply is lost, Sam's app
+can't tell, and it tries again, so Mia is paid twice.
 
-- **The server dies between the writes.** Sam's $5 is gone and Mia never gets it.
-- **The payment works, but the reply is lost.** Sam's app can't tell, so it tries again, and Mia is paid twice.
+The fix for both is to save the money, the history and a unique ID for the request in one database transaction. After a
+crash either all of it is there or none of it is, so retrying with the same ID is safe.
 
-The fix for both is to save everything in **one database transaction**: the money, the history and a unique ID for the
-request. After a crash, either all of it is there or none of it is, so trying again with the same ID is always safe.
+Other pieces the ledger relies on:
 
-## The techniques
-
-| Technique | What it stops |
-|---|---|
-| **Atomic transaction** | A crash leaving a payment half done |
-| **Idempotency key** (the unique ID), saved in the same transaction as the money | A retry paying twice |
-| **Row locks**, taken before the balance is checked | Two requests spending the same $5 |
-| **Lock ordering**, always by account ID | A→B and B→A waiting for each other forever (deadlock) |
-| **Double-entry bookkeeping**, checked by Postgres at commit | A bug writing half a transfer: every minus needs a matching plus |
-| **Append-only history**, enforced by triggers | Anyone editing the past: mistakes are undone with a new, opposite transfer |
-| **Fault injection** | Taking all of the above on trust: a script kills the system and checks every cent |
-
-The lock and the key do different jobs. The lock makes requests *wait their turn*. The key *remembers* that a request
-was already done.
+- Row locks, taken before the balance is checked, so two requests can't spend the same $5. The lock makes requests wait
+  their turn; the idempotency key remembers that a request was already done.
+- Locks are always taken in account ID order, so A to B and B to A can't wait on each other forever.
+- Double-entry bookkeeping: every minus needs a matching plus, and Postgres checks this at commit.
+- Append-only history, enforced by triggers. Mistakes are undone with a new, opposite transfer.
 
 ## How one transfer works
 
@@ -55,24 +47,18 @@ sequenceDiagram
   Note over C,A: Reply lost? Retry with abc and get the saved reply
 ```
 
-## Questions people ask
+## Why not just TCP or a mutex
 
-**Doesn't TCP already make sure the message arrives?**
-The app already runs on TCP. TCP resends lost packets, but it can't say whether the payment *happened*. If the server saves
-the payment and dies before replying, a retry is a brand new request to TCP. Only the idempotency key shows it's a repeat.
+TCP resends lost packets, but it can't say whether the payment
+happened. If the server saves the payment and dies before replying, a retry is a brand new request to TCP. Only the
+idempotency key shows it's a repeat.
 
-**Why not just use a mutex in the code?**
-An ordinary mutex lives in one program's memory. It disappears in a crash, can't undo half a payment, and a second copy of
-the app wouldn't see it. These locks are on rows in Postgres, so every copy of the app waits for them, and a crash undoes
-the unfinished work.
+A mutex in the code would not do it either. A mutex lives in one program's memory. It disappears in a crash, can't undo half a payment,
+and a second copy of the app wouldn't see it. These locks are on Postgres rows, so every copy of the app waits for them,
+and a crash undoes the unfinished work.
 
-**Why save the key in the same transaction as the money?**
-Saved before, a crash could mark a payment done that never happened. Saved after, a crash could let a retry pay
-again. Saved together, there is no gap.
-
-**Would it be faster in C?**
-For deposits, the limit is a lock, not the language. In the [load test](#load-test), deposits ran about six times slower than
-transfers because they all wait for the same database row. The fix for that is splitting the row, not changing language.
+The key is saved in the same transaction as the money. Saved before, a crash could mark a payment done that never
+happened. Saved after, a crash could let a retry pay again. Saved together, there is no gap.
 
 ## Try it
 
@@ -96,24 +82,16 @@ curl -s localhost:8080/integrity; echo
 
 Amounts are whole cents (`500` is $5.00), never decimals.
 
-### API at a glance
+### API
 
-| Endpoint | What it does |
-|---|---|
-| `POST /accounts`, `GET /accounts/{id}` | Open an account (CAD or USD), read its balance, held and available money |
-| `GET /accounts/{id}/entries` | The account's ledger lines, newest first |
-| `POST /deposits`, `POST /withdrawals` | Money in from, or out to, the outside world |
-| `POST /transfers`, `GET /transfers/{id}` | Move money between two customers |
-| `POST /transfers/{id}/reversal` | Send a transfer's money back, once, as a new transfer |
-| `POST /holds`, `.../{id}/capture`, `.../{id}/release` | Reserve money, then pay it or free it |
-| `GET /integrity` | Re-check the ledger's rules straight from the tables |
+Accounts (CAD or USD), deposits, withdrawals, transfers, reversals (once, as a new transfer), holds with capture or
+release, and `GET /integrity`, which re-checks the ledger's rules straight from the tables. Every endpoint is in
+[docs/openapi.yaml](docs/openapi.yaml), which a test keeps in step with the code.
 
 Every call that moves money needs an `Idempotency-Key` header. A repeat with the same key gets the saved reply and an
-`Idempotent-Replayed: true` header; the same key with a different request is refused. The replay has the same content
-as the first reply but is not byte for byte identical, because Postgres `jsonb` may reorder the fields. Errors are
-[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents with a `code` such as `INSUFFICIENT_FUNDS`. The
-full list is in [docs/design.md](docs/design.md#api-json-amounts-are-integer-cents), and every endpoint is described in
-[docs/openapi.yaml](docs/openapi.yaml), which a test keeps in step with the code.
+`Idempotent-Replayed: true` header; the same key with a different request is refused. Errors are
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents with a `code` such as `INSUFFICIENT_FUNDS`; the
+full list is in [docs/design.md](docs/design.md#api-json-amounts-are-integer-cents).
 
 ## Try to break it
 
@@ -124,9 +102,9 @@ python3 crashtest/crashtest.py --kills 10
 ```
 
 Many clients send transfers, holds, reversals and duplicates while the script kills the app, the database or both
-with `SIGKILL`. It then asks Postgres directly what happened and compares that with what each client was told.
+with `SIGKILL`. It then asks Postgres what happened and compares that with what each client was told.
 
-A test that can't fail proves nothing, so `--sabotage` makes clients retry with a *new* key. That causes real double
+A test that can't fail proves nothing, so `--sabotage` makes clients retry with a new key. That causes real double
 payments, and the run must fail:
 
 ```bash
@@ -135,23 +113,16 @@ python3 crashtest/crashtest.py --kills 20 --sabotage
 
 ### Latest recorded run
 
-200 crashes in 14 minutes, with 8 client threads ([full report](docs/results/crashtest-20261216.json)):
+200 crashes in 14 minutes, 8 client threads ([full report](docs/results/crashtest-20261216.json)). 69 crashes hit the
+app, 86 the database and 45 both, with 3 to 10 requests in progress at each (average 4.2). Of 320,562 operations
+attempted, 256,959 transfers were stored, exactly the ones clients were told about: 0 lost, 0 duplicated. All 22
+account balances matched the clients' own records to the cent. 131 payments went through but their confirmation never
+arrived, and retrying with the same key resolved all of them.
 
-| | |
-|---|---|
-| Crashes | 69 app, 86 database, 45 both |
-| Requests in progress at each crash | 3 to 10, average 4.2 |
-| Operations attempted | 320,562 |
-| Transfers stored | 256,959, exactly the ones clients were told about |
-| Lost / duplicated transfers | 0 / 0 |
-| Account balances matching the clients' own records | 22 of 22, to the cent |
-| Payments that went through but whose confirmation never arrived | 131, all resolved by retrying with the same key |
-
-In CI, a shorter run (5 kills) must pass on every pull request and push to main, and a 5-kill `--sabotage` run must
-fail with "sabotage caught" ([workflow](.github/workflows/crash-smoke.yml)).
-
-A separate 20-crash `--sabotage` run (16 client threads, commit `ded5e3c`, [full report](docs/results/crashtest-20261218.json))
-failed as it should: it found 48 transfers no client knew about.
+In CI, a 5-kill run must pass on every pull request and push to main, and a 5-kill `--sabotage` run must fail with
+"sabotage caught" ([workflow](.github/workflows/crash-smoke.yml)). A separate 20-crash `--sabotage` run (16 client
+threads, commit `ded5e3c`, [full report](docs/results/crashtest-20261218.json)) failed as it should: it found 48
+transfers no client knew about.
 
 ## Load test
 
@@ -165,11 +136,11 @@ failed as it should: it found 48 transfers no client knew about.
 | `mix` | 7,056 | 4,942 | 4.2 ms | 8.4 ms | 13.5 ms | 0 |
 
 `deposits` is slow because every deposit updates the same "outside world" account row. `mix` is transfers where 30% of
-requests repeat an earlier key. Two longer runs the same night were slower, at 4,586 and 4,967 transfers per second, so read these as
-results from one laptop, not a capacity figure.
+requests repeat an earlier key. Two longer runs the same night were slower, at 4,586 and 4,967 transfers per second, so
+read these as results from one laptop, not a capacity figure.
 
-After two longer runs, the first `GET /integrity` got no answer. The likely cause is a 10 second database limit, but that was not
-confirmed. In the run that was looked at more closely, it answered minutes later with no violations.
+After those longer runs the first `GET /integrity` got no answer. The likely cause is a 10 second database limit, but that
+isn't confirmed. In the run that was looked at more closely it answered minutes later with no violations.
 
 ```bash
 python3 loadtest/loadtest.py --concurrency 32 --duration 60 --warmup 15
@@ -179,8 +150,8 @@ How it measures, and what the numbers leave out: [docs/load-test.md](docs/load-t
 
 ## Reconciliation
 
-Banks compare their own records with a partner's every day. Upload a bank file for a past day, and the app reports
-what is missing, duplicated or different, with a likely cause for each. It only reports and never moves money.
+Upload a bank file for a past day and the app reports what is missing, duplicated or different, with a likely cause
+for each. It only reports and never moves money.
 
 ```bash
 curl -s "localhost:8080/reconciliations?date=2026-01-31" -H 'Content-Type: text/csv' --data-binary @bank-file.csv
@@ -197,11 +168,9 @@ python3 -m unittest discover -s crashtest
 python3 -m unittest discover -s loadtest
 ```
 
-Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, measured at commit `00d7b53`). CI
-fails the build if line coverage drops below 97% or branch coverage below 92%, and keeps the report as a download.
-
-118 Java tests run against a real Postgres (through Testcontainers, so Docker must be running), including 30
-threads sending the same payment at once. Another 26 tests cover the crash test's own checks and 35 the load test's arithmetic.
+Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, at commit `00d7b53`); CI fails below 97% and 92%. There are
+118 Java tests against a real Postgres (Testcontainers, so Docker must be running), including 30 threads sending the
+same payment at once, plus 26 tests for the crash test's own checks and 35 for the load test's arithmetic.
 
 ## Limits
 
@@ -214,4 +183,4 @@ threads sending the same payment at once. Another 26 tests cover the crash test'
 
 The full design and the alternatives considered are in [docs/design.md](docs/design.md).
 
-**Built with:** Java 25, Spring Boot, PostgreSQL, Flyway, Docker, JUnit, Testcontainers, GitHub Actions, Python
+Built with Java 25, Spring Boot, PostgreSQL, Flyway, Docker, JUnit, Testcontainers, GitHub Actions, Python
