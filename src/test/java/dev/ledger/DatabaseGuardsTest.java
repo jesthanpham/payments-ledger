@@ -81,6 +81,46 @@ class DatabaseGuardsTest extends IntegrationTest {
     }
 
     @Test
+    void entriesOnOtherAccountsThanTheTransferAreRejectedAtCommit() {
+        UUID a = api.fundedAccount(1_000);
+        UUID b = api.newAccount("CAD");
+        UUID stranger = api.newAccount("CAD");
+        UUID transferId = UUID.randomUUID();
+        assertThatThrownBy(() -> inTransaction(() -> {
+            insertTransfer(transferId, a, b, 100);
+            insertEntry(transferId, a, -100);
+            insertEntry(transferId, stranger, 100);
+        })).hasStackTraceContaining("do not match");
+        assertNothingPersisted(transferId);
+    }
+
+    @Test
+    void entriesForAnotherAmountThanTheTransferAreRejectedAtCommit() {
+        UUID a = api.fundedAccount(1_000);
+        UUID b = api.newAccount("CAD");
+        UUID transferId = UUID.randomUUID();
+        assertThatThrownBy(() -> inTransaction(() -> {
+            insertTransfer(transferId, a, b, 100);
+            insertEntry(transferId, a, -7);
+            insertEntry(transferId, b, 7);
+        })).hasStackTraceContaining("do not match");
+        assertNothingPersisted(transferId);
+    }
+
+    @Test
+    void entriesInTheWrongDirectionAreRejectedAtCommit() {
+        UUID a = api.fundedAccount(1_000);
+        UUID b = api.newAccount("CAD");
+        UUID transferId = UUID.randomUUID();
+        assertThatThrownBy(() -> inTransaction(() -> {
+            insertTransfer(transferId, a, b, 100);
+            insertEntry(transferId, a, 100);
+            insertEntry(transferId, b, -100);
+        })).hasStackTraceContaining("do not match");
+        assertNothingPersisted(transferId);
+    }
+
+    @Test
     void aBalancedTransferInsertedByHandIsAccepted() {
         // proves the rejections above are about balance, not about the way the test inserts rows
         UUID a = api.fundedAccount(1_000);
@@ -88,9 +128,9 @@ class DatabaseGuardsTest extends IntegrationTest {
         UUID transferId = UUID.randomUUID();
         inTransaction(() -> {
             insertTransfer(transferId, a, b, 100);
-            insertEntry(transferId, a, -100);
-            insertEntry(transferId, b, 100);
-            // keep invariant 2 true as well, so later integrity checks stay green
+            // keep the balances and running balances true as well, so later integrity checks stay green
+            insertEntry(transferId, a, -100, 900);
+            insertEntry(transferId, b, 100, 100);
             db.sql("UPDATE accounts SET balance_minor = balance_minor - 100 WHERE id = ?").param(a).update();
             db.sql("UPDATE accounts SET balance_minor = balance_minor + 100 WHERE id = ?").param(b).update();
         });
@@ -119,9 +159,14 @@ class DatabaseGuardsTest extends IntegrationTest {
                 .params(id, from, to, amount).update();
     }
 
+    /** For rows that must be rejected, so the running balance does not matter. */
     private void insertEntry(UUID transferId, UUID account, long amount) {
-        db.sql("INSERT INTO entries (transfer_id, account_id, amount_minor, balance_after_minor) VALUES (?, ?, ?, 0)")
-                .params(transferId, account, amount).update();
+        insertEntry(transferId, account, amount, 0);
+    }
+
+    private void insertEntry(UUID transferId, UUID account, long amount, long balanceAfter) {
+        db.sql("INSERT INTO entries (transfer_id, account_id, amount_minor, balance_after_minor) VALUES (?, ?, ?, ?)")
+                .params(transferId, account, amount, balanceAfter).update();
     }
 
     private void assertNothingPersisted(UUID transferId) {

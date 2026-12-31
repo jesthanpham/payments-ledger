@@ -252,8 +252,9 @@ class ReconciliationApiTest extends IntegrationTest {
     }
 
     private void insertEntry(UUID transferId, UUID account, long amount, Instant at) {
-        db.sql("INSERT INTO entries (transfer_id, account_id, amount_minor, balance_after_minor, created_at) VALUES (?, ?, ?, 0, ?)")
-                .params(transferId, account, amount, Timestamp.from(at)).update();
-        db.sql("UPDATE accounts SET balance_minor = balance_minor + ? WHERE id = ?").params(amount, account).update();
+        long balanceAfter = db.sql("UPDATE accounts SET balance_minor = balance_minor + ? WHERE id = ? RETURNING balance_minor")
+                .params(amount, account).query(Long.class).single();
+        db.sql("INSERT INTO entries (transfer_id, account_id, amount_minor, balance_after_minor, created_at) VALUES (?, ?, ?, ?, ?)")
+                .params(transferId, account, amount, balanceAfter, Timestamp.from(at)).update();
     }
 }

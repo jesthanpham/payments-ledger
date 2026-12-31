@@ -12,7 +12,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Re-checks invariants 1 to 4 straight from the tables. Each query counts the rows that break a rule. */
+/** Re-checks invariants 1 to 4, and that entries fit their transfer and running balance, straight from the tables. Each query counts the rows that break a rule. */
 @RestController
 public class IntegrityController {
 
@@ -36,6 +36,16 @@ public class IntegrityController {
                 SELECT count(*) FROM accounts a
                 WHERE a.held_minor <> COALESCE((SELECT sum(h.amount_minor) FROM holds h
                                                 WHERE h.from_account_id = a.id AND h.status = 'ACTIVE'), 0)""");
+        CHECKS.put("entries_match_their_transfer", """
+                SELECT count(*) FROM entries e JOIN transfers t ON t.id = e.transfer_id
+                WHERE NOT ((e.account_id = t.from_account_id AND e.amount_minor = -t.amount_minor)
+                        OR (e.account_id = t.to_account_id AND e.amount_minor = t.amount_minor))""");
+        // Entry ids follow the order of the account's changes, because they are handed out while its row is locked.
+        CHECKS.put("balance_after_equals_running_sum", """
+                SELECT count(*) FROM (
+                    SELECT balance_after_minor, sum(amount_minor) OVER (PARTITION BY account_id ORDER BY id) AS running
+                    FROM entries) v
+                WHERE balance_after_minor <> running""");
     }
 
     private final JdbcClient db;

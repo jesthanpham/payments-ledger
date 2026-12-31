@@ -426,7 +426,7 @@ paths:
       operationId: checkIntegrity
       summary: Re-check the ledger's rules straight from the tables
       description: |
-        Runs five read-only queries in one REPEATABLE READ snapshot, so transfers committing meanwhile cannot look like
+        Runs seven read-only queries in one REPEATABLE READ snapshot, so transfers committing meanwhile cannot look like
         violations. Answers 200 whether or not the ledger is healthy: look at `ok`.
       responses:
         '200':
@@ -619,7 +619,8 @@ components:
             $ref: '#/components/schemas/Problem'
     Unavailable:
       description: |
-        `TEMPORARILY_UNAVAILABLE`: the database is not there right now. For a money request the outcome is unknown:
+        `TEMPORARILY_UNAVAILABLE`: the database is not there right now, or the account stayed locked by
+        other requests for too long. For a money request the outcome is unknown:
         retry with the same `Idempotency-Key`.
       content:
         application/problem+json:
@@ -886,6 +887,8 @@ components:
             - balance_equals_sum_of_entries
             - customer_available_not_negative
             - held_equals_sum_of_active_holds
+            - entries_match_their_transfer
+            - balance_after_equals_running_sum
         violations:
           type: integer
           format: int64
