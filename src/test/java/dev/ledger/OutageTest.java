@@ -7,16 +7,24 @@ import java.io.IOException;
 import java.net.SocketException;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 class OutageTest extends IntegrationTest {
 
     @Autowired
     PostgreSQLContainer postgres;
+
+    @Autowired
+    PlatformTransactionManager txManager;
 
     @Test
     void whileTheDatabaseIsFrozenRequestsGet503AndAfterwardsTheSameKeyWorks() throws Exception {
@@ -45,6 +53,31 @@ class OutageTest extends IntegrationTest {
         assertThat(after.status()).isEqualTo(201);
         assertThat(api.balance(alice)).isEqualTo(1_000);
         assertIntegrityOk();
+    }
+
+    /** Postgres ends a session that sits idle inside a transaction (SQLSTATE 25P03). The work was rolled back: retry. */
+    @Test
+    void aSessionEndedForIdlingInATransactionIsAnOutage() {
+        AtomicReference<DataAccessException> failure = new AtomicReference<>();
+        try {
+            new TransactionTemplate(txManager).executeWithoutResult(status -> {
+                db.sql("SET LOCAL idle_in_transaction_session_timeout = '100ms'").update();
+                try {
+                    Thread.sleep(500);
+                    db.sql("SELECT 1").query(Integer.class).single();
+                } catch (DataAccessException e) {
+                    failure.set(e);
+                    status.setRollbackOnly();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        } catch (TransactionException e) {
+            // the rollback itself fails too, because the connection is gone
+        }
+        assertThat(failure.get()).hasStackTraceContaining("idle-in-transaction timeout");
+        assertThat(ApiErrorHandler.isOutage(failure.get())).isTrue();
+        assertThat(new ApiErrorHandler().database(failure.get()).getStatusCode().value()).isEqualTo(503);
     }
 
     @Test

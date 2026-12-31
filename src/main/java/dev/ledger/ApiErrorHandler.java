@@ -76,7 +76,7 @@ public class ApiErrorHandler extends ResponseEntityExceptionHandler {
 
     /**
      * True for failures that mean "the database is not there right now": no connection (pool timeout),
-     * a lost connection, a restart, a deadlock victim, or a failed COMMIT with no constraint error behind it.
+     * a lost connection, a restart, a deadlock victim, a lock that stayed taken too long, or a failed COMMIT with no constraint error behind it.
      * A constraint violation (SQLSTATE 23xxx or a trigger's P0001) is a bug in our code, not an outage.
      */
     static boolean isOutage(Throwable e) {
@@ -93,9 +93,10 @@ public class ApiErrorHandler extends ResponseEntityExceptionHandler {
             }
         }
         if (sqlState != null) {
-            // 08 connection, 53 out of resources, 57P shutdown/restart, 40 serialization failure or deadlock
+            // 08 connection, 53 out of resources, 57P shutdown/restart, 40 serialization failure or deadlock,
+            // 55P03 lock_timeout, 25P03 session ended for sitting idle in a transaction
             return sqlState.startsWith("08") || sqlState.startsWith("53") || sqlState.startsWith("57P")
-                    || sqlState.startsWith("40");
+                    || sqlState.startsWith("40") || sqlState.equals("55P03") || sqlState.equals("25P03");
         }
         return e instanceof TransactionException;
     }
