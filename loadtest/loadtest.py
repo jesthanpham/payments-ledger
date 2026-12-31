@@ -7,6 +7,7 @@ What it does, in plain words:
   3. For each workload, runs a warm-up (thrown away) and then a timed run with a fixed number of
      concurrent clients over keep-alive connections, and records throughput and latency percentiles:
        transfers  between many distinct account pairs, so no two clients touch the same rows
+       shared     transfers in which all clients use the same few accounts, so they queue for them
        deposits   every deposit updates the one EXTERNAL account row, so they queue on it
        mix        transfers where a share of the requests repeat an earlier Idempotency-Key
   4. After each run it checks that the number of transfers stored equals the number of distinct
@@ -54,9 +55,10 @@ EXTERNAL_CAD = crashtest.EXTERNAL["CAD"]
 FUND_AMOUNT = 1_000_000_000      # cents given to every account, far more than a run can move
 CLIENT_BOUND_THRESHOLD = 0.8     # a client process busy for this share of one core is probably the limit
 REQUEST_TIMEOUT = 30
-WORKLOADS = ("transfers", "deposits", "mix")
+WORKLOADS = ("transfers", "shared", "deposits", "mix")
 DESCRIPTIONS = {
     "transfers": "transfers between distinct account pairs, one pool of accounts per client",
+    "shared": "transfers between the same few accounts for every client, so they wait for each other's row locks",
     "deposits": "deposits, all updating the single EXTERNAL account row",
     "mix": "transfers, where a share of the requests repeat an earlier Idempotency-Key",
 }
@@ -205,6 +207,13 @@ def markdown_table(results, config):
     return "\n".join(lines)
 
 
+def account_pools(workload, accounts, concurrency, per_client, shared):
+    """The accounts each client uses: its own slice, or for `shared` the same first few accounts for everyone."""
+    if workload == "shared":
+        return [accounts[:shared]] * concurrency
+    return [accounts[i * per_client:(i + 1) * per_client] for i in range(concurrency)]
+
+
 def split_threads(total, processes):
     """Spread `total` threads over `processes` processes as evenly as possible, no empty process."""
     processes = max(1, min(processes, total))
@@ -239,7 +248,7 @@ def _send(state, port, path, payload, key):
 
 
 def client_thread(port, workload, accounts, key_prefix, repeat_share, seed, start_at, end_at, out):
-    """One client: sends requests back to back until end_at. `accounts` is this client's own slice."""
+    """One client: sends requests back to back until end_at. `accounts` is what account_pools() gave this client."""
     rng = random.Random(seed)
     res = empty_result()
     state = {"conn": http.client.HTTPConnection("127.0.0.1", port, timeout=REQUEST_TIMEOUT)}
@@ -498,6 +507,7 @@ def parse_args(argv):
     p.add_argument("--processes", type=int, default=None,
                    help="client processes (default: one per 8 clients, at most 4 and at most the CPU count)")
     p.add_argument("--accounts-per-client", type=int, default=10, help="accounts owned by each client (default 10)")
+    p.add_argument("--shared-accounts", type=int, default=10, help="accounts all clients share in the shared workload (default 10)")
     p.add_argument("--repeat-share", type=float, default=0.3, help="share of requests in the mix that repeat a key (default 0.3)")
     p.add_argument("--workloads", default=",".join(WORKLOADS), help="comma separated, from: " + ", ".join(WORKLOADS))
     p.add_argument("--seed", type=int, default=None, help="random seed (default: random, always printed)")
@@ -515,6 +525,8 @@ def parse_args(argv):
         p.error("--duration and --concurrency must be at least 1 and --warmup at least 0")
     if args.accounts_per_client < 2:
         p.error("--accounts-per-client must be at least 2")
+    if not 2 <= args.shared_accounts <= args.concurrency * args.accounts_per_client:
+        p.error("--shared-accounts must be at least 2 and at most --concurrency x --accounts-per-client")
     if not 0 <= args.repeat_share < 1:
         p.error("--repeat-share must be in [0, 1)")
     if args.processes is None:
@@ -538,17 +550,17 @@ def execute(args, stack, log):
     log("creating and funding %d accounts" % n_accounts)
     accounts = create_accounts(stack.app_port, n_accounts)
     fund_accounts(stack.app_port, accounts, run_id)
-    slices = [accounts[i * args.accounts_per_client:(i + 1) * args.accounts_per_client] for i in range(args.concurrency)]
 
     config = {"duration": args.duration, "warmup": args.warmup, "concurrency": args.concurrency,
               "processes": args.processes, "accounts": n_accounts, "accounts_per_client": args.accounts_per_client,
-              "repeat_share": args.repeat_share, "workloads": args.workloads, "seed": args.seed,
+              "shared_accounts": args.shared_accounts, "repeat_share": args.repeat_share, "workloads": args.workloads, "seed": args.seed,
               "app_port": stack.app_port, "db_port": stack.db_port, "compose_project": stack.project,
               "request_timeout_seconds": REQUEST_TIMEOUT,
               "connection": "keep-alive, one connection per client, no retries",
               "latency": "request sent until response body fully read, nearest-rank percentiles"}
     results, failures = [], []
     for name in args.workloads:
+        slices = account_pools(name, accounts, args.concurrency, args.accounts_per_client, args.shared_accounts)
         for timed in (False, True):
             seconds = args.duration if timed else args.warmup
             if seconds == 0:

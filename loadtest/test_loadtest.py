@@ -205,7 +205,7 @@ class ReportTests(unittest.TestCase):
 class ArgumentTests(unittest.TestCase):
     def test_defaults_and_derived_values(self):
         a = lt.parse_args(["--concurrency", "32"])
-        self.assertEqual(a.workloads, ["transfers", "deposits", "mix"])
+        self.assertEqual(a.workloads, ["transfers", "shared", "deposits", "mix"])
         self.assertGreaterEqual(a.processes, 1)
         self.assertLessEqual(a.processes, 4)
         self.assertIsNotNone(a.seed)
@@ -235,9 +235,27 @@ class ArgumentTests(unittest.TestCase):
         Fake("someone-elses", 1, 2).down()
         self.assertEqual(calls, [])
 
+    def test_rejects_a_shared_pool_that_is_too_small_or_larger_than_all_accounts(self):
+        self.assertEqual(lt.parse_args(["--concurrency", "2", "--accounts-per-client", "10", "--shared-accounts", "20"]).shared_accounts, 20)
+        for n in ("1", "21"):
+            with self.assertRaises(SystemExit):
+                lt.parse_args(["--concurrency", "2", "--accounts-per-client", "10", "--shared-accounts", n])
+
     def test_rejects_unknown_workload(self):
         with self.assertRaises(SystemExit):
             lt.parse_args(["--workloads", "nope"])
+
+
+class AccountPoolTests(unittest.TestCase):
+    ACCOUNTS = ["a", "b", "c", "d", "e", "f"]
+
+    def test_transfers_give_every_client_its_own_accounts(self):
+        pools = lt.account_pools("transfers", self.ACCOUNTS, concurrency=3, per_client=2, shared=2)
+        self.assertEqual(pools, [["a", "b"], ["c", "d"], ["e", "f"]])
+
+    def test_shared_gives_every_client_the_same_few_accounts(self):
+        pools = lt.account_pools("shared", self.ACCOUNTS, concurrency=3, per_client=2, shared=2)
+        self.assertEqual(pools, [["a", "b"]] * 3)
 
 
 class IntegrityCheckTest(unittest.TestCase):
