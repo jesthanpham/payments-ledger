@@ -1,0 +1,110 @@
+{
+  "outcome": "PASS",
+  "failures": [],
+  "configuration": {
+    "duration": 240,
+    "warmup": 5,
+    "concurrency": 32,
+    "processes": 4,
+    "accounts": 320,
+    "accounts_per_client": 10,
+    "shared_accounts": 10,
+    "repeat_share": 0.3,
+    "workloads": [
+      "transfers"
+    ],
+    "seed": 1466818703,
+    "app_port": 59901,
+    "db_port": 59902,
+    "compose_project": "ledger-bench-long",
+    "request_timeout_seconds": 30,
+    "connection": "keep-alive, one connection per client, no retries",
+    "latency": "request sent until response body fully read, nearest-rank percentiles"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "25.5.0",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "load_average_at_start": [
+      13.15,
+      12.78,
+      12.47
+    ],
+    "cpu": "Apple M4",
+    "memory_gib": 16.0,
+    "on_battery": false,
+    "docker_cpus": 10,
+    "docker_memory_gib": 7.8
+  },
+  "versions": {
+    "python": "3.15.3",
+    "docker_server": "29.10.2",
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "git_commit": "baf7e1f"
+  },
+  "git": {
+    "commit": "baf7e1f",
+    "uncommitted_changes": false
+  },
+  "started_utc": "2026-12-31T22:53:57Z",
+  "integrity_ok": true,
+  "integrity_attempts": [
+    {
+      "status": 200,
+      "reason": null,
+      "seconds": 6.98
+    }
+  ],
+  "results": [
+    {
+      "workload": "transfers",
+      "description": "transfers between distinct account pairs, one pool of accounts per client",
+      "window_seconds": 240.07,
+      "requests": 552186,
+      "succeeded": 552186,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 2300.1,
+      "success_rps": 2300.1,
+      "new_success_rps": 2300.1,
+      "latency_ms": {
+        "count": 552186,
+        "mean": 13.884,
+        "p50": 9.06,
+        "p95": 37.273,
+        "p99": 90.523,
+        "max": 690.947
+      },
+      "distinct_successful_requests": 552186,
+      "transfers_stored_during_run": 552186,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "552186 transfers stored, 552186 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.1,
+          0.1,
+          0.101,
+          0.1
+        ],
+        "cpu_busy_max": 0.101,
+        "possibly_client_bound": false
+      },
+      "load_average_at_start": [
+        11.59,
+        12.43,
+        12.35
+      ]
+    }
+  ],
+  "notes": [
+    "Clients and server share one machine, so they compete for CPU.",
+    "possibly_client_bound is true when a client process used 80% or more of one core while timed."
+  ]
+}

@@ -116,7 +116,7 @@ erDiagram
 original field order or spacing, so a replayed reply is equal in content to the first one, not byte-identical.
 
 Database-level backstops: triggers reject UPDATE/DELETE/TRUNCATE on `entries` and `transfers`; a DEFERRABLE INITIALLY
-DEFERRED constraint trigger rejects, at commit, any transfer whose entries are not exactly two summing to zero
+DEFERRED constraint trigger rejects, at commit, any transfer whose entries are not exactly two summing to zero, or do not match the transfer's accounts and amount
 (fire it from inserts on both `transfers` and `entries`).
 
 ## How one money request runs (a single READ COMMITTED transaction)
@@ -124,7 +124,8 @@ DEFERRED constraint trigger rejects, at commit, any transfer whose entries are n
 2. If nothing was inserted, the key already committed: same request hash returns the stored status and body (equal in content, not byte-identical, because `jsonb` reorders fields) with header
    `Idempotent-Replayed: true`; a different hash returns 422 `IDEMPOTENCY_KEY_REUSED`.
 3. Lock the hold or original transfer row if there is one, then lock both account rows `FOR UPDATE` in id order,
-   so two opposite transfers cannot deadlock.
+   so two opposite transfers cannot deadlock. A wait for one lock ends after 1.5 seconds (`lock_timeout`) with a 503,
+   so requests for one stuck account do not hold every pooled connection for long.
 4. Check rules (currency, available money, hold state).
 5. Insert the transfer and its two entries, update both balances.
 6. Store the response on the key row. Commit. Only then answer the client.
@@ -145,7 +146,7 @@ The request hash covers operation, path ids and the parsed fields (not raw JSON,
 | `POST /holds {fromAccountId, toAccountId, amountMinor, currency}` | 201 reserves money |
 | `POST /holds/{id}/capture` | 201 CAPTURE transfer for the full amount |
 | `POST /holds/{id}/release` | 200 hold, money available again |
-| `GET /integrity` | checks invariants 1-4 with SQL; `{ok, checks:[{name, violations}]}`; 200 either way |
+| `GET /integrity` | checks invariants 1-4 with SQL, and that entries match their transfer and `balance_after_minor` the running sum; `{ok, checks:[{name, violations}]}`; 200 either way |
 Every POST except `/accounts` and `/reconciliations` requires an `Idempotency-Key` header (1..128 chars), else 400
 `IDEMPOTENCY_KEY_REQUIRED`. Errors are RFC 9457 problem details with a `code` property: `VALIDATION_FAILED` 400,
 `ACCOUNT_NOT_FOUND`/`TRANSFER_NOT_FOUND`/`HOLD_NOT_FOUND`/`RECONCILIATION_NOT_FOUND` 404, `INSUFFICIENT_FUNDS`,

@@ -13,6 +13,8 @@ Each workload runs for a fixed time after a warm-up that is thrown away, with ke
 
 - `transfers`: transfers between many different account pairs. Each client owns its own accounts, so no two clients
   touch the same rows.
+- `shared`: the same transfers, but all clients use the same 10 accounts (`--shared-accounts`), so they wait for each
+  other's row locks.
 - `deposits`: every deposit updates the one "outside world" account row, so they queue on it (see [Limits](../README.md#limits)).
 - `mix`: transfers, where 30% of the requests (`--repeat-share`) repeat an earlier `Idempotency-Key`. A repeat must
   come back with the stored reply and `Idempotent-Replayed: true`.
@@ -27,9 +29,29 @@ It measures latency at that concurrency. It does not correct for coordinated omi
 behind it instead of being counted against them, and the tail is understated compared with a fixed arrival rate.
 The result is "throughput and latency at N concurrent clients on this machine", not a capacity figure.
 
-## Result
+## Result, 31 December 2026
 
-Run on 19 December 2026 (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
+Three runs of commit `baf7e1f` (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
+workload), alternated with three runs of the code before the lock timeout and the stricter checks (commit `3199ecd`).
+All reports are in [results/loadtest-20261231](results/loadtest-20261231).
+
+| Workload | Run 1 | Run 2 | Run 3 | Earlier code, runs 1 to 3 |
+|---|---|---|---|---|
+| `transfers` | 3,744/s, p99 55 ms | 2,491/s, p99 42 ms | 3,220/s, p99 56 ms | 4,104, 3,957 and 3,066/s |
+| `shared` | 881/s, p99 312 ms | 562/s, p99 366 ms | 991/s, p99 304 ms | not measured |
+| `deposits` | 272/s, p99 701 ms | 276/s, p99 509 ms | 715/s, p99 235 ms | 599, 734 and 750/s |
+| `mix` (new writes) | 2,459/s, p99 43 ms | 3,231/s, p99 32 ms | 992/s, p99 95 ms | not measured |
+
+The laptop was busy with other work throughout (load average 8 to 16), so the spread between runs is large and small
+differences mean nothing. The newer code was slower in most rounds. The stricter trigger does not explain that: timed on its own,
+with one client writing deposits straight to Postgres, a deposit took 0.172 ms before and 0.174 ms after (medians of five
+alternating runs). A run on a quiet machine is still needed to say whether anything else got slower.
+
+The comparison to read is `transfers` against `shared` within one run: three to four times slower when clients share accounts.
+
+## Result, 19 December 2026
+
+Run on an earlier version of the code (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
 workload, commit `1a8f0ee`, [full report](results/loadtest-20261219.json)):
 
 | Workload | Requests/s | New writes/s | p50 | p95 | p99 | Errors |
