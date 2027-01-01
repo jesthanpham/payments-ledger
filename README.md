@@ -174,8 +174,8 @@ python3 -m unittest discover -s loadtest
 ```
 
 Line coverage is 99.0% and branch coverage 95.0% (JaCoCo, at commit `baf7e1f`); CI fails below 97% and 92%. There are
-125 Java tests against a real Postgres (Testcontainers, so Docker must be running), including 30 threads sending the
-same payment at once, plus 26 tests for the crash test's own checks and 38 for the load test's arithmetic.
+125 Java tests. 93 of them run against a real Postgres (Testcontainers, so Docker must be running), including 30 threads
+sending the same payment at once. There are also 26 tests for the crash test's own checks and 38 for the load test's arithmetic.
 
 ## Limits
 
