@@ -126,21 +126,26 @@ transfers no client knew about.
 
 ## Load test
 
-32 clients, 30 seconds per workload, with the clients, app and Postgres all on one Apple M4 laptop
-([full report](docs/results/loadtest-20261219.json)):
+32 clients, 30 seconds per workload, with the clients, app and Postgres all on one Apple M4 laptop. The lowest and highest
+of three runs on 31 December 2026, with nothing else heavy running ([reports](docs/results/loadtest-20261231-quiet)):
 
-| Workload | Requests/s | New writes/s | p50 | p95 | p99 | Errors |
-|---|---|---|---|---|---|---|
-| `transfers` | 6,446 | 6,446 | 4.5 ms | 7.6 ms | 12.3 ms | 0 |
-| `deposits` | 1,080 | 1,080 | 22.6 ms | 69.7 ms | 114.6 ms | 0 |
-| `mix` | 7,056 | 4,942 | 4.2 ms | 8.4 ms | 13.5 ms | 0 |
+| Workload | Do clients compete for the same rows? | Requests/s | p50 | p99 | Errors |
+|---|---|---|---|---|---|
+| `transfers` | No: every client has its own accounts | 7,161 to 8,101 | 3.7 to 4.1 ms | 8.3 to 12.2 ms | 0 |
+| `shared` | Yes: all clients use the same 10 accounts | 2,661 to 2,983 | 6.5 to 7.2 ms | 70 to 80 ms | 0 |
+| `deposits` | Yes: every deposit updates the one "outside world" row | 1,303 to 1,540 | 15.6 to 16.2 ms | 79 to 154 ms | 0 |
+| `mix` | No: `transfers`, but 30% of requests repeat an earlier key | 8,413 to 9,871 (5,885 to 6,919 new) | 3.2 to 3.3 ms | 7.2 to 17.7 ms | 0 |
 
-`deposits` is slow because every deposit updates the same "outside world" account row. `mix` is transfers where 30% of
-requests repeat an earlier key. Two longer runs the same night were slower, at 4,586 and 4,967 transfers per second, so
-read these as results from one laptop, not a capacity figure.
+When clients share accounts, throughput drops to a bit over a third, because they wait for each other's row locks.
 
-After those longer runs the first `GET /integrity` got no answer. The likely cause is a 10 second database limit, but that
-isn't confirmed. In the run that was looked at more closely it answered minutes later with no violations.
+Read these as results from one laptop, not a capacity figure. Earlier the same day, with the laptop busy with other work, the
+same code managed only 2,491 to 3,744 `transfers` per second ([reports](docs/results/loadtest-20261231)). The lock timeout
+and stricter checks added that day cost about 8% of `transfers` throughput
+([comparison](docs/load-test.md#what-the-lock-timeout-and-stricter-checks-cost)).
+
+After two longer runs on 19 December the first `GET /integrity` got no answer. The likely cause is a 10 second database
+limit, but that isn't confirmed. On 31 December, with more checks and over 550,000 transfers stored, it answered in 7 seconds
+([report](docs/results/loadtest-20261231/long.json)).
 
 ```bash
 python3 loadtest/loadtest.py --concurrency 32 --duration 60 --warmup 15
@@ -168,15 +173,22 @@ python3 -m unittest discover -s crashtest
 python3 -m unittest discover -s loadtest
 ```
 
-Line coverage is 99.0% and branch coverage 94.9% (JaCoCo, at commit `00d7b53`); CI fails below 97% and 92%. There are
-118 Java tests against a real Postgres (Testcontainers, so Docker must be running), including 30 threads sending the
-same payment at once, plus 26 tests for the crash test's own checks and 35 for the load test's arithmetic.
+Line coverage is 99.0% and branch coverage 95.0% (JaCoCo, at commit `baf7e1f`); CI fails below 97% and 92%. There are
+125 Java tests against a real Postgres (Testcontainers, so Docker must be running), including 30 threads sending the
+same payment at once, plus 26 tests for the crash test's own checks and 38 for the load test's arithmetic.
 
 ## Limits
 
 - `SIGKILL` simulates a crashed process, not a power cut or a failed disk.
 - One Postgres is the single source of truth. There is no replica or failover: while it is down, the API answers 503.
 - All deposits in one currency lock the same "outside world" account, so they run one at a time.
+- If one account's row gets stuck, requests for it give up after 1.5 seconds with a 503. That limits the damage to other
+  accounts but doesn't rule it out: about 40 requests at once for the stuck account still use up all 20 database
+  connections. A full fix would cap how many requests can wait for one account.
+- The app connects to Postgres as the owner of the tables, so the append-only triggers stop bugs, not an attacker with
+  the app's password. In production the app would get its own login with fewer rights.
+- A failed request is not remembered. The same key can be used again, even with a different amount.
+- Idempotency keys are shared by all callers and never expire.
 - There is no login, so it must not be exposed to the internet.
 - No currency conversion, fees or partial captures.
 - A deposit or withdrawal gets its `created_at` when its transaction starts, not when it commits. One that starts before midnight UTC and commits after a reconciliation of that day has run is reported as missing from that run, and matches when the day is reconciled again.

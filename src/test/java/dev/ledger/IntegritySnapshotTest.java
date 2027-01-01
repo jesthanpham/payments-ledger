@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** /integrity runs its five queries in one REPEATABLE READ snapshot. */
+/** /integrity runs its seven queries in one REPEATABLE READ snapshot. */
 class IntegritySnapshotTest extends IntegrationTest {
 
     @Autowired
