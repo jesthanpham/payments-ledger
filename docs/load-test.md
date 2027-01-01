@@ -31,23 +31,38 @@ The result is "throughput and latency at N concurrent clients on this machine", 
 
 ## Result, 31 December 2026
 
-Three runs of commit `baf7e1f` (Apple M4 laptop, 16 GB, clients, app and Postgres on the same machine, 32 clients, 30 s per
-workload), alternated with three runs of the code before the lock timeout and the stricter checks (commit `3199ecd`).
-All reports are in [results/loadtest-20261231](results/loadtest-20261231).
+Three runs of commit `baf7e1f` with nothing else heavy running (Apple M4 laptop, 16 GB, on battery, clients, app and Postgres on
+the same machine, 32 clients, 30 s per workload). All reports are in
+[results/loadtest-20261231-quiet](results/loadtest-20261231-quiet).
 
-| Workload | Run 1 | Run 2 | Run 3 | Earlier code, runs 1 to 3 |
-|---|---|---|---|---|
-| `transfers` | 3,744/s, p99 55 ms | 2,491/s, p99 42 ms | 3,220/s, p99 56 ms | 4,104, 3,957 and 3,066/s |
-| `shared` | 881/s, p99 312 ms | 562/s, p99 366 ms | 991/s, p99 304 ms | not measured |
-| `deposits` | 272/s, p99 701 ms | 276/s, p99 509 ms | 715/s, p99 235 ms | 599, 734 and 750/s |
-| `mix` (new writes) | 2,459/s, p99 43 ms | 3,231/s, p99 32 ms | 992/s, p99 95 ms | not measured |
+| Workload | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| `transfers` | 7,161/s, p99 12.2 ms | 8,101/s, p99 8.3 ms | 8,071/s, p99 8.6 ms |
+| `shared` | 2,661/s, p99 80 ms | 2,943/s, p99 72 ms | 2,983/s, p99 70 ms |
+| `deposits` | 1,303/s, p99 154 ms | 1,540/s, p99 79 ms | 1,532/s, p99 81 ms |
+| `mix` (new writes) | 5,885/s, p99 17.7 ms | 6,919/s, p99 7.2 ms | 6,635/s, p99 8.4 ms |
 
-The laptop was busy with other work throughout (load average 8 to 16), so the spread between runs is large and small
-differences mean nothing. The newer code was slower in most rounds. The stricter trigger does not explain that: timed on its own,
-with one client writing deposits straight to Postgres, a deposit took 0.172 ms before and 0.174 ms after (medians of five
-alternating runs). A run on a quiet machine is still needed to say whether anything else got slower.
+`transfers` against `shared` within one run shows what waiting for row locks costs: about 2.7 times slower when clients share
+10 accounts.
 
-The comparison to read is `transfers` against `shared` within one run: three to four times slower when clients share accounts.
+### What the lock timeout and stricter checks cost
+
+Straight after, three runs of the code before the lock timeout and the stricter checks (commit `3199ecd`) against three of
+`baf7e1f`, in the order before, after, after, before, before, after:
+
+| Workload | Before | After | Difference between the means |
+|---|---|---|---|
+| `transfers` | 8,776, 8,877 and 8,732/s | 8,113, 8,138 and 8,015/s | 8% slower |
+| `deposits` | 1,662, 1,586 and 1,691/s | 1,538, 1,550 and 1,566/s | 6% slower |
+
+Every "after" run was slower than every "before" run, so the cost looks real, if small. Which of the changes causes it was not
+measured under load. With a single client writing deposits straight to Postgres, the stricter trigger made almost no difference
+(0.172 ms before, 0.174 ms after, medians of five alternating runs).
+
+### The same day on a busy laptop
+
+An earlier set of runs, with other work going on throughout (load average 8 to 16), gave 2,491 to 3,744 `transfers` and
+562 to 991 `shared` per second, and varied too much to compare versions ([reports](results/loadtest-20261231)).
 
 ## Result, 19 December 2026
 

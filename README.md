@@ -127,23 +127,23 @@ transfers no client knew about.
 ## Load test
 
 32 clients, 30 seconds per workload, with the clients, app and Postgres all on one Apple M4 laptop. The lowest and highest
-of three runs on 31 December 2026 ([reports](docs/results/loadtest-20261231)):
+of three runs on 31 December 2026, with nothing else heavy running ([reports](docs/results/loadtest-20261231-quiet)):
 
 | Workload | Do clients compete for the same rows? | Requests/s | p50 | p99 | Errors |
 |---|---|---|---|---|---|
-| `transfers` | No: every client has its own accounts | 2,491 to 3,744 | 5.7 to 10.6 ms | 42 to 56 ms | 0 |
-| `shared` | Yes: all clients use the same 10 accounts | 562 to 991 | 15 to 36 ms | 304 to 366 ms | 0 |
-| `deposits` | Yes: every deposit updates the one "outside world" row | 272 to 715 | 31 to 84 ms | 235 to 701 ms | 0 |
-| `mix` | No: `transfers`, but 30% of requests repeat an earlier key | 1,415 to 4,610 (992 to 3,231 new) | 5.1 to 17.8 ms | 32 to 95 ms | 0 |
+| `transfers` | No: every client has its own accounts | 7,161 to 8,101 | 3.7 to 4.1 ms | 8.3 to 12.2 ms | 0 |
+| `shared` | Yes: all clients use the same 10 accounts | 2,661 to 2,983 | 6.5 to 7.2 ms | 70 to 80 ms | 0 |
+| `deposits` | Yes: every deposit updates the one "outside world" row | 1,303 to 1,540 | 15.6 to 16.2 ms | 79 to 154 ms | 0 |
+| `mix` | No: `transfers`, but 30% of requests repeat an earlier key | 8,413 to 9,871 (5,885 to 6,919 new) | 3.2 to 3.3 ms | 7.2 to 17.7 ms | 0 |
 
-When clients share accounts, throughput drops three to four times, because they wait for each other's row locks.
+When clients share accounts, throughput drops to a bit over a third, because they wait for each other's row locks.
 
-The laptop was busy with other work during these runs, so they are low and vary a lot. On 19 December, with an earlier
-version of the code, `transfers` reached 4,586 to 6,446 per second over three runs, also with no lock contention. p99 was
-12.3 ms in the fastest one ([full report](docs/results/loadtest-20261219.json)). Read all of these as results from one
-laptop, not a capacity figure.
+Read these as results from one laptop, not a capacity figure. Earlier the same day, with the laptop busy with other work, the
+same code managed only 2,491 to 3,744 `transfers` per second ([reports](docs/results/loadtest-20261231)). The lock timeout
+and stricter checks added that day cost about 8% of `transfers` throughput
+([comparison](docs/load-test.md#what-the-lock-timeout-and-stricter-checks-cost)).
 
-After the two longer runs on 19 December the first `GET /integrity` got no answer. The likely cause is a 10 second database
+After two longer runs on 19 December the first `GET /integrity` got no answer. The likely cause is a 10 second database
 limit, but that isn't confirmed. On 31 December, with more checks and over 550,000 transfers stored, it answered in 7 seconds
 ([report](docs/results/loadtest-20261231/long.json)).
 

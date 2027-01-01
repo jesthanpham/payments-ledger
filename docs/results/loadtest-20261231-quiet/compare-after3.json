@@ -1,0 +1,156 @@
+{
+  "outcome": "PASS",
+  "failures": [],
+  "configuration": {
+    "duration": 30,
+    "warmup": 10,
+    "concurrency": 32,
+    "processes": 4,
+    "accounts": 320,
+    "accounts_per_client": 10,
+    "shared_accounts": 10,
+    "repeat_share": 0.3,
+    "workloads": [
+      "transfers",
+      "deposits"
+    ],
+    "seed": 1755490043,
+    "app_port": 59681,
+    "db_port": 59682,
+    "compose_project": "ledger-bench-new",
+    "request_timeout_seconds": 30,
+    "connection": "keep-alive, one connection per client, no retries",
+    "latency": "request sent until response body fully read, nearest-rank percentiles"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "25.5.0",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "load_average_at_start": [
+      4.75,
+      5.59,
+      5.08
+    ],
+    "cpu": "Apple M4",
+    "memory_gib": 16.0,
+    "on_battery": true,
+    "docker_cpus": 10,
+    "docker_memory_gib": 7.8
+  },
+  "versions": {
+    "python": "3.15.3",
+    "docker_server": "29.10.2",
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "git_commit": "baf7e1f"
+  },
+  "git": {
+    "commit": "baf7e1f",
+    "uncommitted_changes": false
+  },
+  "started_utc": "2027-01-01T04:26:02Z",
+  "integrity_ok": true,
+  "integrity_attempts": [
+    {
+      "status": 200,
+      "reason": null,
+      "seconds": 1.36
+    }
+  ],
+  "results": [
+    {
+      "workload": "transfers",
+      "description": "transfers between distinct account pairs, one pool of accounts per client",
+      "window_seconds": 30.0,
+      "requests": 240479,
+      "succeeded": 240479,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 8015.1,
+      "success_rps": 8015.1,
+      "new_success_rps": 8015.1,
+      "latency_ms": {
+        "count": 240479,
+        "mean": 3.976,
+        "p50": 3.755,
+        "p95": 6.272,
+        "p99": 8.918,
+        "max": 59.128
+      },
+      "distinct_successful_requests": 240479,
+      "transfers_stored_during_run": 240479,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "240479 transfers stored, 240479 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.254,
+          0.253,
+          0.253,
+          0.252
+        ],
+        "cpu_busy_max": 0.254,
+        "possibly_client_bound": false
+      },
+      "load_average_at_start": [
+        5.29,
+        5.63,
+        5.1
+      ]
+    },
+    {
+      "workload": "deposits",
+      "description": "deposits, all updating the single EXTERNAL account row",
+      "window_seconds": 30.02,
+      "requests": 47009,
+      "succeeded": 47009,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 1566.0,
+      "success_rps": 1566.0,
+      "new_success_rps": 1566.0,
+      "latency_ms": {
+        "count": 47009,
+        "mean": 20.413,
+        "p50": 15.455,
+        "p95": 49.001,
+        "p99": 76.817,
+        "max": 228.112
+      },
+      "distinct_successful_requests": 47009,
+      "transfers_stored_during_run": 47009,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "47009 transfers stored, 47009 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.064,
+          0.063,
+          0.064,
+          0.064
+        ],
+        "cpu_busy_max": 0.064,
+        "possibly_client_bound": false
+      },
+      "load_average_at_start": [
+        6.36,
+        5.92,
+        5.24
+      ]
+    }
+  ],
+  "notes": [
+    "Clients and server share one machine, so they compete for CPU.",
+    "possibly_client_bound is true when a client process used 80% or more of one core while timed."
+  ]
+}

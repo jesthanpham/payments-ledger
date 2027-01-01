@@ -1,0 +1,266 @@
+{
+  "outcome": "PASS",
+  "failures": [],
+  "configuration": {
+    "duration": 30,
+    "warmup": 10,
+    "concurrency": 32,
+    "processes": 4,
+    "accounts": 320,
+    "accounts_per_client": 10,
+    "shared_accounts": 10,
+    "repeat_share": 0.3,
+    "workloads": [
+      "transfers",
+      "shared",
+      "deposits",
+      "mix"
+    ],
+    "seed": 1025027911,
+    "app_port": 62243,
+    "db_port": 62244,
+    "compose_project": "ledger-bench-new",
+    "request_timeout_seconds": 30,
+    "connection": "keep-alive, one connection per client, no retries",
+    "latency": "request sent until response body fully read, nearest-rank percentiles"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "25.5.0",
+    "machine": "arm64",
+    "logical_cpus": 10,
+    "load_average_at_start": [
+      1.79,
+      2.6,
+      3.13
+    ],
+    "cpu": "Apple M4",
+    "memory_gib": 16.0,
+    "on_battery": true,
+    "docker_cpus": 10,
+    "docker_memory_gib": 7.8
+  },
+  "versions": {
+    "python": "3.15.3",
+    "docker_server": "29.10.2",
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "git_commit": "baf7e1f"
+  },
+  "git": {
+    "commit": "baf7e1f",
+    "uncommitted_changes": false
+  },
+  "started_utc": "2027-01-01T04:06:21Z",
+  "integrity_ok": true,
+  "integrity_attempts": [
+    {
+      "status": 200,
+      "reason": null,
+      "seconds": 2.97
+    }
+  ],
+  "results": [
+    {
+      "workload": "transfers",
+      "description": "transfers between distinct account pairs, one pool of accounts per client",
+      "window_seconds": 30.05,
+      "requests": 215177,
+      "succeeded": 215177,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 7161.4,
+      "success_rps": 7161.4,
+      "new_success_rps": 7161.4,
+      "latency_ms": {
+        "count": 215177,
+        "mean": 4.448,
+        "p50": 4.114,
+        "p95": 6.961,
+        "p99": 12.218,
+        "max": 88.068
+      },
+      "distinct_successful_requests": 215177,
+      "transfers_stored_during_run": 215177,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "215177 transfers stored, 215177 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.252,
+          0.252,
+          0.251,
+          0.248
+        ],
+        "cpu_busy_max": 0.252,
+        "possibly_client_bound": false
+      },
+      "load_average_at_start": [
+        2.88,
+        2.78,
+        3.18
+      ]
+    },
+    {
+      "workload": "shared",
+      "description": "transfers between the same few accounts for every client, so they wait for each other's row locks",
+      "window_seconds": 30.01,
+      "requests": 79862,
+      "succeeded": 79862,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 2660.8,
+      "success_rps": 2660.8,
+      "new_success_rps": 2660.8,
+      "latency_ms": {
+        "count": 79862,
+        "mean": 12.006,
+        "p50": 7.185,
+        "p95": 39.434,
+        "p99": 80.25,
+        "max": 553.439
+      },
+      "distinct_successful_requests": 79862,
+      "transfers_stored_during_run": 79862,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "79862 transfers stored, 79862 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.097,
+          0.097,
+          0.098,
+          0.097
+        ],
+        "cpu_busy_max": 0.098,
+        "possibly_client_bound": false
+      },
+      "load_average_at_start": [
+        4.28,
+        3.18,
+        3.3
+      ]
+    },
+    {
+      "workload": "deposits",
+      "description": "deposits, all updating the single EXTERNAL account row",
+      "window_seconds": 30.02,
+      "requests": 39105,
+      "succeeded": 39105,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 1302.7,
+      "success_rps": 1302.7,
+      "new_success_rps": 1302.7,
+      "latency_ms": {
+        "count": 39105,
+        "mean": 24.541,
+        "p50": 16.199,
+        "p95": 57.928,
+        "p99": 154.149,
+        "max": 1239.847
+      },
+      "distinct_successful_requests": 39105,
+      "transfers_stored_during_run": 39105,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "39105 transfers stored, 39105 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.059,
+          0.06,
+          0.059,
+          0.06
+        ],
+        "cpu_busy_max": 0.06,
+        "possibly_client_bound": false
+      },
+      "load_average_at_start": [
+        3.42,
+        3.13,
+        3.28
+      ]
+    },
+    {
+      "workload": "mix",
+      "description": "transfers, where a share of the requests repeat an earlier Idempotency-Key",
+      "window_seconds": 30.0,
+      "requests": 252403,
+      "succeeded": 252403,
+      "rejected_4xx": 0,
+      "server_errors_5xx": 0,
+      "no_answer": {},
+      "errors": 0,
+      "throughput_rps": 8412.5,
+      "success_rps": 8412.5,
+      "new_success_rps": 5884.5,
+      "latency_ms": {
+        "count": 252403,
+        "mean": 3.793,
+        "p50": 3.259,
+        "p95": 6.03,
+        "p99": 17.692,
+        "max": 1529.901
+      },
+      "distinct_successful_requests": 176555,
+      "transfers_stored_during_run": 176555,
+      "transfer_count_check": {
+        "ok": true,
+        "detail": "176555 transfers stored, 176555 distinct successful requests"
+      },
+      "client": {
+        "processes": 4,
+        "threads_total": 32,
+        "cpu_busy_per_process": [
+          0.206,
+          0.206,
+          0.207,
+          0.206
+        ],
+        "cpu_busy_max": 0.207,
+        "possibly_client_bound": false
+      },
+      "repeats_sent": 75848,
+      "replay_mismatches": 0,
+      "latency_ms_fresh": {
+        "count": 176555,
+        "mean": 4.597,
+        "p50": 3.771,
+        "p95": 6.393,
+        "p99": 24.103,
+        "max": 1529.901
+      },
+      "latency_ms_repeat": {
+        "count": 75848,
+        "mean": 1.921,
+        "p50": 1.552,
+        "p95": 3.571,
+        "p99": 6.296,
+        "max": 1507.69
+      },
+      "load_average_at_start": [
+        4.22,
+        3.3,
+        3.32
+      ]
+    }
+  ],
+  "notes": [
+    "Clients and server share one machine, so they compete for CPU.",
+    "possibly_client_bound is true when a client process used 80% or more of one core while timed."
+  ]
+}
